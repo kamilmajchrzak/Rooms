@@ -18,7 +18,7 @@ int main(void)
     //--------------------------------------------------------------------------------------
     const int screenWidth = 1920;
     const int screenHeight = 1080;
-    cGame Game(4, screenHeight, screenWidth);
+    cGame Game(5, screenHeight, screenWidth);
     cRoom Room;
     Player player;
     srand(time(NULL));

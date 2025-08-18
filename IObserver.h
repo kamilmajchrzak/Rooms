@@ -8,6 +8,7 @@
 class IObserver {
 public:
     virtual ~IObserver() {}
+    virtual void UpdateObserver() = 0;
 };
 
 #endif //IOBSERVER_H

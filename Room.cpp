@@ -80,13 +80,21 @@ int cRoom::getLength()
 }
 
 void cRoom::addObserver(IObserver *observer) {
-
+    observers.push_back(observer);
 }
 
 void cRoom::removeObserver(IObserver *observer) {
+    observers.erase(std::remove(observers.begin(), observers.end(), observer));
 }
 
-void cRoom::update() {
+void cRoom::UpdateObserver() {
+
+}
+
+void cRoom::notify() {
+    for (auto observer : observers) {
+
+    }
 }
 
 

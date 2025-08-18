@@ -9,7 +9,7 @@
 class ISubject {
     public:
     virtual ~ISubject() {}
-    virtual void update() = 0;
+    virtual void notify() = 0;
     virtual void addObserver(IObserver* observer) = 0;
     virtual void removeObserver(IObserver* observer) = 0;
 };

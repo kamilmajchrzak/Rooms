@@ -1,14 +1,14 @@
 #include "Game.hpp"
 
+//TODO:
+//Make game create Grid as dense as the player might want ie. 4x4, 5x5, 10x10 etc.
+//Make rotate rooms by a color, when the player is inside
 cGame::cGame(int density, int screenWidth, int screenHeight) : mscreenHeight(screenHeight),
                                                                 mscreenWidth(screenWidth)
 {
-    //Gówno
     this->density = density;
     totalWidth = this->mRoom.getLength() * density + this->mRoom.getLength() * density;
-    //TODO:
-    //Make game create Grid as dense as the player might want ie. 4x4, 5x5, 10x10 etc.
-    //Make rotate rooms by a color, when the player is inside
+    totalHeight = this->mRoom.getLength() * density + this->mRoom.getLength() * density;
     mGrid.resize(density, std::vector<Position>(density));
     for (int c = 0; c < density; c++)
     {
@@ -19,7 +19,6 @@ cGame::cGame(int density, int screenWidth, int screenHeight) : mscreenHeight(scr
             mGrid.at(c).at(r) = mPosition;
         }
     }
-
     //Populate grid with Rooms
     mRooms.resize(density, std::vector<cRoom>(density));
 }
