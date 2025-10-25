@@ -3,14 +3,15 @@
 
 #include <raylib.h>
 #include "Room.hpp"
+#include "Player.hpp"
 #include <vector>
 class cGame
 {
     private:
         int density;
         cRoom mRoom;
-        int mscreenHeight;
-        int mscreenWidth;
+        int mScreenHeight;
+        int mScreenWidth;
         int totalWidth, totalHeight;
         struct Position
             {
@@ -19,9 +20,10 @@ class cGame
             } mPosition;
         std::vector<std::vector<Position>> mGrid;
         std::vector<std::vector<cRoom>> mRooms;
+        Player *mPlayer;
     public:
         cGame();
-        cGame(int density, int screenWidth, int screenHeight);
+        cGame(int density, int screenWidth, int screenHeight, Player *player);
         ~cGame();
         void Update();
 };

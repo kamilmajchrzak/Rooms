@@ -18,10 +18,10 @@ int main(void)
     //--------------------------------------------------------------------------------------
     const int screenWidth = 1920;
     const int screenHeight = 1080;
-    cGame Game(5, screenHeight, screenWidth);
-    cRoom Room;
-    Player player;
+
     srand(time(NULL));
+    Player player;
+    cGame Game(5, screenWidth, screenHeight, &player);
     InitWindow(screenWidth, screenHeight, "Rooms - prototype");
     SetTargetFPS(60);               // Set our game to run at 60 frames-per-second
     SetConfigFlags(FLAG_VSYNC_HINT);  // lepsza synchronizacja na macOS

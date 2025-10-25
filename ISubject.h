@@ -5,7 +5,7 @@
 #ifndef ISUBJECT_H
 #define ISUBJECT_H
 #include "IObserver.h"
-
+#include <vector>
 class ISubject {
     public:
     virtual ~ISubject() {}

@@ -19,7 +19,7 @@
 #include "IObserver.h"
 #include "ISubject.h"
 
-class cRoom : public IObserver, public ISubject
+class cRoom
 {
 public:
     cRoom();
@@ -30,15 +30,13 @@ public:
     void drawCross(float X, float Y);
     int getLength();
     //Subject methods
-    void addObserver(IObserver *observer) override;
-    void removeObserver(IObserver *observer) override;
-    void notify() override; //for_each and if(color == this) -> rotate?
+    //void addObserver(IObserver *observer) override;
+    //void removeObserver(IObserver *observer) override;
+    //void notify() override; //Subject's method
     //Observer methods
-    void UpdateObserver() override;
+    //void UpdateObserver(ISubject* subject) override;
 private:
     //TODO:
-    // Get rid of Height and Width. Unify it. mBrickLength and mRoomLength?
-    // Do a getter for the room's length
     // Clean it
     int mWidth; //single brick width, not whole room!
     int mHeight;
@@ -52,16 +50,9 @@ private:
     enum DOOR {NORTH, SOUTH, EAST, WEST};
     std::map <DOOR, bool> pDoor;
     //Model room
-    std::array < std::array<bool,8>,8> mBricks = {{{1,1,pDoor[NORTH],pDoor[NORTH],pDoor[NORTH],pDoor[NORTH],1,1},
-                                                   {1,0,0,0,0,0,0,1},
-                                                   {pDoor[WEST],0,0,0,0,0,0,pDoor[EAST]},
-                                                   {pDoor[WEST],0,0,0,0,0,0,pDoor[EAST]},
-                                                   {pDoor[WEST],0,0,0,0,0,0,pDoor[EAST]},
-                                                   {pDoor[WEST],0,0,0,0,0,0,pDoor[EAST]},
-                                                   {1,0,0,0,0,0,0,1},
-                                                   {1,1,pDoor[SOUTH],pDoor[SOUTH],pDoor[SOUTH],pDoor[SOUTH],1,1}}};
+    std::array < std::array<bool,8>,8> mBricks;
     //std::map<IObserver *, int> list_observer_; //cRoom and its color?
-    std::vector<IObserver*> observers;
+    std::vector<IObserver*> mObservers;
 };
 
 #endif /* Room_hpp */

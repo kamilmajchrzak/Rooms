@@ -18,11 +18,19 @@ cRoom::cRoom() :mRandomizedColor(rand()%7),
                 mAngle(0),
                 isRotating(false)
 {
+    mRandomizedColor = rand() % 7;
     pDoor[NORTH] = rand() % 2;
     pDoor[SOUTH] = rand() % 2;
     pDoor[EAST] = rand() % 2;
     pDoor[WEST] = rand() % 2;
-
+    mBricks = {{{1,1,pDoor[NORTH],pDoor[NORTH],pDoor[NORTH],pDoor[NORTH],1,1},
+                       {1,0,0,0,0,0,0,1},
+                       {pDoor[WEST],0,0,0,0,0,0,pDoor[EAST]},
+                       {pDoor[WEST],0,0,0,0,0,0,pDoor[EAST]},
+                       {pDoor[WEST],0,0,0,0,0,0,pDoor[EAST]},
+                       {pDoor[WEST],0,0,0,0,0,0,pDoor[EAST]},
+                       {1,0,0,0,0,0,0,1},
+                       {1,1,pDoor[SOUTH],pDoor[SOUTH],pDoor[SOUTH],pDoor[SOUTH],1,1}}};
 }
 
 void cRoom::UpdateBricks()
@@ -79,23 +87,25 @@ int cRoom::getLength()
     return this->mWidth * mBricks[0].size(); //10px * 8 = 80px
 }
 
-void cRoom::addObserver(IObserver *observer) {
-    observers.push_back(observer);
-}
+// void cRoom::addObserver(IObserver *observer) {
+//     mObservers.push_back(observer);
+// }
 
-void cRoom::removeObserver(IObserver *observer) {
-    observers.erase(std::remove(observers.begin(), observers.end(), observer));
-}
+// void cRoom::removeObserver(IObserver *observer) {
+//     mObservers.erase(std::remove(mObservers.begin(), mObservers.end(), observer));
+// }
 
-void cRoom::UpdateObserver() {
+// void cRoom::UpdateObserver(ISubject *subject) {
+//     if () {
+//         //this(color)->rotate();
+//     }
+// }
 
-}
-
-void cRoom::notify() {
-    for (auto observer : observers) {
-
-    }
-}
+// void cRoom::notify() {
+//     for (auto observer : mObservers) {
+//
+//     }
+// }
 
 
 cRoom::~cRoom()
@@ -125,5 +135,3 @@ void cRoom::Update() {
     }
 
 }
-
-

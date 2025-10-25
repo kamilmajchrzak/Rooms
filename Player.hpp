@@ -2,6 +2,7 @@
 #define __PLAYER_HPP__
 
 #include <raylib.h>
+#include "ISubject.h"
 
 class Player
 {
@@ -12,7 +13,11 @@ class Player
         // Make it move with arrows? [ ]
         // (future) Let it be more than one [ ]
         Vector2 position;
+        //std::vector<IObserver *> mObservers;
     public:
+        // void addObserver(IObserver *observer) override;
+        // void removeObserver(IObserver *observer) override;
+        // void notify() override;
         void drawPlayer();
         Vector2 getPosition();
 };
