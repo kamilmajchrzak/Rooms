@@ -12,42 +12,43 @@
 
 using namespace std;
 
-cRoom::cRoom() :mRandomizedColor(rand()%7),
-                mWidth(10),
-                mHeight(10),
-                mAngle(0),
-                isRotating(false)
+cRoom::cRoom() :randomized_color_(rand()%7),
+                color_(&colors_[randomized_color_]),
+                width_(10),
+                height_(10),
+                angle_(0),
+                is_rotating_(false)
 {
-    mRandomizedColor = rand() % 7;
-    pDoor[NORTH] = rand() % 2;
-    pDoor[SOUTH] = rand() % 2;
-    pDoor[EAST] = rand() % 2;
-    pDoor[WEST] = rand() % 2;
-    mBricks = {{{1,1,pDoor[NORTH],pDoor[NORTH],pDoor[NORTH],pDoor[NORTH],1,1},
+    randomized_color_ = rand() % 7;
+    door_[NORTH] = rand() % 2;
+    door_[SOUTH] = rand() % 2;
+    door_[EAST] = rand() % 2;
+    door_[WEST] = rand() % 2;
+    bricks_ = {{{1,1,door_[NORTH],door_[NORTH],door_[NORTH],door_[NORTH],1,1},
                        {1,0,0,0,0,0,0,1},
-                       {pDoor[WEST],0,0,0,0,0,0,pDoor[EAST]},
-                       {pDoor[WEST],0,0,0,0,0,0,pDoor[EAST]},
-                       {pDoor[WEST],0,0,0,0,0,0,pDoor[EAST]},
-                       {pDoor[WEST],0,0,0,0,0,0,pDoor[EAST]},
+                       {door_[WEST],0,0,0,0,0,0,door_[EAST]},
+                       {door_[WEST],0,0,0,0,0,0,door_[EAST]},
+                       {door_[WEST],0,0,0,0,0,0,door_[EAST]},
+                       {door_[WEST],0,0,0,0,0,0,door_[EAST]},
                        {1,0,0,0,0,0,0,1},
-                       {1,1,pDoor[SOUTH],pDoor[SOUTH],pDoor[SOUTH],pDoor[SOUTH],1,1}}};
+                       {1,1,door_[SOUTH],door_[SOUTH],door_[SOUTH],door_[SOUTH],1,1}}};
 }
 
 void cRoom::UpdateBricks()
 {
-    mRandomizedColor = rand() % 7;
-    pDoor[NORTH] = rand() % 2;
-    pDoor[SOUTH] = rand() % 2;
-    pDoor[EAST] = rand() % 2;
-    pDoor[WEST] = rand() % 2;
-    mBricks = {{{1,1,pDoor[NORTH],pDoor[NORTH],pDoor[NORTH],pDoor[NORTH],1,1},
+    randomized_color_ = rand() % 7;
+    door_[NORTH] = rand() % 2;
+    door_[SOUTH] = rand() % 2;
+    door_[EAST] = rand() % 2;
+    door_[WEST] = rand() % 2;
+    bricks_ = {{{1,1,door_[NORTH],door_[NORTH],door_[NORTH],door_[NORTH],1,1},
                 {1,0,0,0,0,0,0,1},
-                {pDoor[WEST],0,0,0,0,0,0,pDoor[EAST]},
-                {pDoor[WEST],0,0,0,0,0,0,pDoor[EAST]},
-                {pDoor[WEST],0,0,0,0,0,0,pDoor[EAST]},
-                {pDoor[WEST],0,0,0,0,0,0,pDoor[EAST]},
+                {door_[WEST],0,0,0,0,0,0,door_[EAST]},
+                {door_[WEST],0,0,0,0,0,0,door_[EAST]},
+                {door_[WEST],0,0,0,0,0,0,door_[EAST]},
+                {door_[WEST],0,0,0,0,0,0,door_[EAST]},
                 {1,0,0,0,0,0,0,1},
-                {1,1,pDoor[SOUTH],pDoor[SOUTH],pDoor[SOUTH],pDoor[SOUTH],1,1}}};
+                {1,1,door_[SOUTH],door_[SOUTH],door_[SOUTH],door_[SOUTH],1,1}}};
 }
 
 void cRoom::Draw(float mXPos, float mYPos)
@@ -56,57 +57,40 @@ void cRoom::Draw(float mXPos, float mYPos)
     rlPushMatrix();
     //TRS
     rlTranslatef(mXPos,mYPos,0); 
-    rlRotatef(mAngle, 0, 0, 1);
+    rlRotatef(angle_, 0, 0, 1);
     rlScalef(2,2,0);
     for (int r = 0; r <= 7; r++)
     {    for (int c = 0; c <= 7; c++)
         {
-            if (mBricks[c][r] == true)
+            if (bricks_[c][r] == true)
             {
                 //Each brick * its size - position of internal matrix
                 //so it can be moved by its center, not 0,0 from top
-                DrawRectangle(((r * 10) - mWidth * mBricks[0].size()/2), 
-                              ((c * 10) - mHeight * mBricks.size()/2), 
-                              mWidth, 
-                              mHeight, 
-                              mColor[mRandomizedColor]);
+                DrawRectangle(((r * 10) - width_ * bricks_[0].size()/2), 
+                              ((c * 10) - height_ * bricks_.size()/2), 
+                              width_, 
+                              height_, 
+                              colors_[randomized_color_]);
             }
         }
     }
     rlPopMatrix();
 }
 
-void cRoom::drawCross(float X, float Y)
+void cRoom::DrawCross(float X, float Y)
 {
     DrawLine(-10,0,10,0,WHITE);
     DrawLine(0,-10,0,10,WHITE);
 }
 
-int cRoom::getLength()
+int cRoom::GetLength()
 {
-    return this->mWidth * mBricks[0].size(); //10px * 8 = 80px
+    return this->width_ * bricks_[0].size(); //10px * 8 = 80px
 }
 
-// void cRoom::addObserver(IObserver *observer) {
-//     mObservers.push_back(observer);
-// }
-
-// void cRoom::removeObserver(IObserver *observer) {
-//     mObservers.erase(std::remove(mObservers.begin(), mObservers.end(), observer));
-// }
-
-// void cRoom::UpdateObserver(ISubject *subject) {
-//     if () {
-//         //this(color)->rotate();
-//     }
-// }
-
-// void cRoom::notify() {
-//     for (auto observer : mObservers) {
-//
-//     }
-// }
-
+Color * cRoom::GetColor() {
+    return this->colors_;
+}
 
 cRoom::~cRoom()
 {
@@ -115,21 +99,21 @@ cRoom::~cRoom()
 
 void cRoom::Update() {
 
-    if (IsKeyPressed(KEY_SPACE) && !isRotating)
+    if (IsKeyPressed(KEY_SPACE) && !is_rotating_)
     {
-        isRotating = true;
-        rots_num++;
+        is_rotating_ = true;
+        rots_num_++;
     }
 
-    if (isRotating) {
-        mAngle += 500 * GetFrameTime();
-        if (mAngle >= rots_num * 90) {
-            mAngle = rots_num * 90;
-            isRotating = false;
+    if (is_rotating_) {
+        angle_ += 500 * GetFrameTime();
+        if (angle_ >= rots_num_ * 90) {
+            angle_ = rots_num_ * 90;
+            is_rotating_ = false;
         }
     }
 
-    if (IsKeyPressed(KEY_R) && !isRotating)
+    if (IsKeyPressed(KEY_R) && !is_rotating_)
     {
         UpdateBricks();
     }

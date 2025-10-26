@@ -6,20 +6,16 @@
 
 class Player
 {
+    public:
+        void DrawPlayer();
+        Vector2 GetPosition();
     private:
         // TODO:
         // Make player "model" - a circle :) [x]
         // Make it move with mouse [x]
-        // Make it move with arrows? [ ]
+        // Make it move with arrows? [-]
         // (future) Let it be more than one [ ]
-        Vector2 position;
-        //std::vector<IObserver *> mObservers;
-    public:
-        // void addObserver(IObserver *observer) override;
-        // void removeObserver(IObserver *observer) override;
-        // void notify() override;
-        void drawPlayer();
-        Vector2 getPosition();
+        Vector2 position_;
 };
 
 #endif

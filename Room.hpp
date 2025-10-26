@@ -27,32 +27,28 @@ public:
     void UpdateBricks();
     void Update();
     void Draw(float mXPos, float mYPos);
-    void drawCross(float X, float Y);
-    int getLength();
-    //Subject methods
-    //void addObserver(IObserver *observer) override;
-    //void removeObserver(IObserver *observer) override;
-    //void notify() override; //Subject's method
-    //Observer methods
-    //void UpdateObserver(ISubject* subject) override;
+    void DrawCross(float X, float Y);
+    int GetLength();
+    Color* GetColor();
 private:
     //TODO:
     // Clean it
-    int mWidth; //single brick width, not whole room!
-    int mHeight;
-    float mXPos;
-    float mYPos;
-    float mAngle;
-    Color mColor[7] = {RED, BLUE, GREEN, YELLOW, ORANGE, PURPLE, WHITE};
-    int mRandomizedColor;
-    int rots_num = 0;
-    bool isRotating;
+    int width_; //single brick width, not whole room!
+    int height_;
+    float x_position_;
+    float y_position_;
+    float angle_;
+    Color colors_[7] = {RED, BLUE, GREEN, YELLOW, ORANGE, PURPLE, WHITE};
+    Color *color_;
+    int randomized_color_;
+    int rots_num_ = 0;
+    bool is_rotating_;
     enum DOOR {NORTH, SOUTH, EAST, WEST};
-    std::map <DOOR, bool> pDoor;
+    std::map <DOOR, bool> door_;
     //Model room
-    std::array < std::array<bool,8>,8> mBricks;
+    std::array < std::array<bool,8>,8> bricks_;
     //std::map<IObserver *, int> list_observer_; //cRoom and its color?
-    std::vector<IObserver*> mObservers;
+    //std::vector<IObserver*> mObservers;
 };
 
 #endif /* Room_hpp */

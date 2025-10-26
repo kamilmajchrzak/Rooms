@@ -3,56 +3,61 @@
 //TODO:
 //Make game create Grid as dense as the player might want ie. 4x4, 5x5, 10x10 etc.
 //Make rotate rooms by a color, when the player is inside
-cGame::cGame(int density, int screenWidth, int screenHeight, Player* player) : mScreenHeight(screenHeight),
-                                                                                mScreenWidth(screenWidth)
+Game::Game(int density_, int screenWidth, int screenHeight, Player* player) : screen_height_(screenHeight),
+                                                                                screen_width_(screenWidth)
 {
     int gap = 10;
-    this->density = density;
-    totalWidth = this->mRoom.getLength() * density + this->mRoom.getLength() * density;
-    totalHeight = this->mRoom.getLength() * density + this->mRoom.getLength() * density;
-    mGrid.resize(density, std::vector<Position>(density));
-    for (int c = 0; c < density; c++)
+    this->density_ = density_;
+    total_width_ = this->room_.GetLength() * density_ + this->room_.GetLength() * density_;
+    total_height_ = this->room_.GetLength() * density_ + this->room_.GetLength() * density_;
+    grid_.resize(density_, std::vector<position_>(density_));
+    for (int c = 0; c < density_; c++)
     {
-        for (int r = 0; r < density; r++)
+        for (int r = 0; r < density_; r++)
         {
-            mPosition.x = ((mRoom.getLength()) * r) + (r * gap);
-            mPosition.y = ((mRoom.getLength()) * c) + (c * gap);
-            mGrid.at(c).at(r) = mPosition;
+            mPosition.x_ = ((room_.GetLength()) * r) + (r * gap);
+            mPosition.y_ = ((room_.GetLength()) * c) + (c * gap);
+            grid_.at(c).at(r) = mPosition;
         }
     }
     //Populate grid with Rooms
-    mRooms.resize(density, std::vector<cRoom>(density));
-    // for (int c = 0; c < density; c++) {
-    //     for (int r = 0; r < density; r++) {
+    vrooms_.resize(density_, std::vector<cRoom>(density_));
+    // for (int c = 0; c < density_; c++) {
+    //     for (int r = 0; r < density_; r++) {
     //         player->addObserver(&mRooms[c][r]);
     //     }
     // }
 }
 
-void cGame::Update() 
+void Game::Update()
 {
     rlPushMatrix();
     //TRS
-    rlTranslatef(mScreenWidth/2, mScreenHeight/2,0);
+    rlTranslatef(screen_width_/2, screen_height_/2,0);
     //rlRotatef()
     //rlScalef()
         rlPushMatrix();
-        rlTranslatef(-totalWidth/2 + mRoom.getLength()/2, -totalHeight/2 + mRoom.getLength()/2,0); //TODO: This can't be left like this. But it does the job tho
-        for (int c = 0; c < density; c++)
+        rlTranslatef(-total_width_/2 + room_.GetLength()/2, -total_height_/2 + room_.GetLength()/2,0); //TODO: This can't be left like this. But it does the job tho
+        for (int c = 0; c < density_; c++)
         {
-            for (int r = 0; r < density; r++)
+            for (int r = 0; r < density_; r++)
             {
-                mRooms.at(c).at(r).Update();
-                mRooms.at(c).at(r).Draw(mGrid.at(c).at(r).x + (r * mRoom.getLength()),
-                                       mGrid.at(c).at(r).y + (c * mRoom.getLength()));
+                vrooms_.at(c).at(r).Update();
+                vrooms_.at(c).at(r).Draw(grid_.at(c).at(r).x_ + (r * room_.GetLength()),
+                                       grid_.at(c).at(r).y_ + (c * room_.GetLength()));
+
+                // if (mPlayer->getPosition().x >= mGrid.at(c).at(r).x && mPlayer->getPosition().x >= mGrid.at(c).at(r).x &&
+                //     (mPlayer->getPosition().y >= (mGrid.at(c).at(r).y + mRoom.getLength()) && mPlayer->getPosition().y >= (mGrid.at(c).at(r).y + mRoom.getLength()))) {
+                //     //Checking whether im in a particular room lol
+                // }
             }
         }
         rlPopMatrix();
     rlPopMatrix();
-    // if (mPlayer->getPosition().x)
+
 }
 
-cGame::~cGame() 
+Game::~Game()
 {
     //std::cout<<"Game closed\n";
 };

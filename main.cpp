@@ -21,27 +21,18 @@ int main(void)
 
     srand(time(NULL));
     Player player;
-    cGame Game(5, screenWidth, screenHeight, &player);
+    Game Game(5, screenWidth, screenHeight, &player);
     InitWindow(screenWidth, screenHeight, "Rooms - prototype");
     SetTargetFPS(60);               // Set our game to run at 60 frames-per-second
     SetConfigFlags(FLAG_VSYNC_HINT);  // lepsza synchronizacja na macOS
     while (!WindowShouldClose())    // Detect window close button or ESC key
     {
-        // Update
-        //----------------------------------------------------------------------------------
-        //Room.Update();
-
         // Draw
         //----------------------------------------------------------------------------------
         BeginDrawing();
         ClearBackground(BLACK);
-        // Rysowanie elementu z aktualnym kątem obrotu
-        /*
-        Room.Draw(screenWidth / 2, screenHeight / 2);
-        Room.Update();
-        */
         Game.Update();
-        player.drawPlayer();
+        player.DrawPlayer();
         EndDrawing();
         //----------------------------------------------------------------------------------
     }   

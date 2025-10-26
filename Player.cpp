@@ -23,11 +23,11 @@
 // }
 
 
-void Player::drawPlayer() {
+void Player::DrawPlayer() {
         HideCursor();
         DrawCircle(GetMousePosition().x,GetMousePosition().y,10,WHITE);
 }
 
-Vector2 Player::getPosition() {
-        position = GetMousePosition();
+Vector2 Player::GetPosition() {
+        position_ = GetMousePosition();
 }

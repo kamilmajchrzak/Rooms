@@ -11,12 +11,12 @@ class Grid
         Grid(int density);
         ~Grid();
     private:
-        struct Position
+        struct position_
         {
-            int x;
-            int y;
+            int x_;
+            int y_;
         } mPosition;
-        std::array<std::array<Position,4>,4> mPositions;
+        std::array<std::array<position_,4>,4> mPositions;
 };
 
 #endif 
