@@ -14,8 +14,9 @@ using namespace std;
 
 cRoom::cRoom() :randomized_color_(rand()%7),
                 color_(&colors_[randomized_color_]),
-                width_(10),
-                height_(10),
+                brick_amount_(8),
+                brick_width_(10),
+                brick_height_(10),
                 angle_(0),
                 is_rotating_(false)
 {
@@ -51,12 +52,12 @@ void cRoom::UpdateBricks()
                 {1,1,door_[SOUTH],door_[SOUTH],door_[SOUTH],door_[SOUTH],1,1}}};
 }
 
-void cRoom::Draw(float mXPos, float mYPos)
+void cRoom::Draw(float x_position, float y_position)
 {
-    // Make (not draw) bounding box accordingly (for collision?)
+    // TODO: Make (not draw) bounding box accordingly (for collision?)
     rlPushMatrix();
     //TRS
-    rlTranslatef(mXPos,mYPos,0); 
+    rlTranslatef(x_position,y_position,0);
     rlRotatef(angle_, 0, 0, 1);
     rlScalef(2,2,0);
     for (int r = 0; r <= 7; r++)
@@ -66,10 +67,10 @@ void cRoom::Draw(float mXPos, float mYPos)
             {
                 //Each brick * its size - position of internal matrix
                 //so it can be moved by its center, not 0,0 from top
-                DrawRectangle(((r * 10) - width_ * bricks_[0].size()/2), 
-                              ((c * 10) - height_ * bricks_.size()/2), 
-                              width_, 
-                              height_, 
+                DrawRectangle(((r * 10) - brick_width_ * bricks_[0].size()/2),
+                              ((c * 10) - brick_height_ * bricks_[0].size()/2),
+                              brick_width_,
+                              brick_height_,
                               colors_[randomized_color_]);
             }
         }
@@ -77,19 +78,14 @@ void cRoom::Draw(float mXPos, float mYPos)
     rlPopMatrix();
 }
 
-void cRoom::DrawCross(float X, float Y)
-{
-    DrawLine(-10,0,10,0,WHITE);
-    DrawLine(0,-10,0,10,WHITE);
-}
 
 int cRoom::GetLength()
 {
-    return this->width_ * bricks_[0].size(); //10px * 8 = 80px
+    return this->brick_width_ * brick_amount_; //10px * 8 = 80px
 }
 
 Color * cRoom::GetColor() {
-    return this->colors_;
+    return this->color_;
 }
 
 cRoom::~cRoom()
@@ -99,7 +95,7 @@ cRoom::~cRoom()
 
 void cRoom::Update() {
 
-    if (IsKeyPressed(KEY_SPACE) && !is_rotating_)
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && !is_rotating_)
     {
         is_rotating_ = true;
         rots_num_++;
@@ -113,9 +109,13 @@ void cRoom::Update() {
         }
     }
 
-    if (IsKeyPressed(KEY_R) && !is_rotating_)
+    if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT) && !is_rotating_)
     {
         UpdateBricks();
     }
+
+}
+
+void cRoom::UpdateObserver(ISubject *subject, EventType type) {
 
 }

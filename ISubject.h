@@ -6,6 +6,9 @@
 #define ISUBJECT_H
 #include "IObserver.h"
 #include <vector>
+
+class IObserver;
+
 class ISubject {
     public:
     virtual ~ISubject() {}

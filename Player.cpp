@@ -5,22 +5,23 @@
 #include "raymath.h"
 #include "rlgl.h"
 
-// void Player::addObserver(IObserver *observer) {
-//         mObservers.push_back(observer);
-// }
-//
-// void Player::removeObserver(IObserver *observer) {
-//         auto it = std::find(mObservers.begin(), mObservers.end(), observer);
-//         if (it != mObservers.end()) {
-//                 mObservers.erase(it);
-//         }
-// }
-//
-// void Player::notify() {
-//         for (auto observer : mObservers) {
-//                 observer->UpdateObserver();
-//         }
-// }
+void Player::addObserver(IObserver *observer) {
+        mObservers.push_back(observer);
+}
+
+void Player::removeObserver(IObserver *observer) {
+        auto it = std::find(mObservers.begin(), mObservers.end(), observer);
+        if (it != mObservers.end()) {
+                mObservers.erase(it);
+        }
+}
+
+void Player::notify() {
+
+        for (auto observer : mObservers) {
+                observer->UpdateObserver(this, EventType::ON_CLICK);
+        }
+}
 
 
 void Player::DrawPlayer() {

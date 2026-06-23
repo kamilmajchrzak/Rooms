@@ -1,0 +1,9 @@
+.DS_Store
+.idea/*
+*.plist
+*.o
+*.so
+*.dylib
+cmake-build-debug/
+cmake-build-release/
+bin/

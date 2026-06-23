@@ -8,33 +8,34 @@
 #ifndef cRoom_hpp
 #define cRoom_hpp
 
-#include <stdio.h>
-#include <raylib.h>
-#include <rlgl.h>
-#include <raymath.h>
 #include <array>
 #include <map>
 #include <list>
 #include <vector>
+#include <stdio.h>
+#include <raylib.h>
+#include <rlgl.h>
+#include <raymath.h>
 #include "IObserver.h"
 #include "ISubject.h"
 
-class cRoom
+class cRoom : public IObserver
 {
 public:
     cRoom();
     ~cRoom();
     void UpdateBricks();
     void Update();
-    void Draw(float mXPos, float mYPos);
-    void DrawCross(float X, float Y);
+    void UpdateObserver(ISubject *subject, EventType type) override;
+    void Draw(float x_position, float y_position);
     int GetLength();
     Color* GetColor();
 private:
     //TODO:
     // Clean it
-    int width_; //single brick width, not whole room!
-    int height_;
+    int brick_width_; //single brick width, not whole room!
+    int brick_height_;
+    int brick_amount_;
     float x_position_;
     float y_position_;
     float angle_;
