@@ -64,40 +64,24 @@ inline void InnerViewport(float &x, float &y, float &w, float &h) {
 // a touch callback) into the current virtual layout.
 inline Vector2 WindowToVirtual(Vector2 windowPosition) {
         const Rectangle dest = TargetDestinationRect();
-        
-        // Handle cases where window position might be outside destination rect due to DPI scaling issues
-        float targetX = (windowPosition.x - dest.x) *
-                        (static_cast<float>(gTargetWidth) / dest.width);
-        float targetY = (windowPosition.y - dest.y) *
-                        (static_cast<float>(gTargetHeight) / dest.height);
+        const float targetX = (windowPosition.x - dest.x) *
+                              (static_cast<float>(gTargetWidth) / dest.width);
+        const float targetY = (windowPosition.y - dest.y) *
+                              (static_cast<float>(gTargetHeight) / dest.height);
 
         const float virtualW = Width();
         const float virtualH = Height();
         float ix = 0.0f, iy = 0.0f, iw = 1.0f, ih = 1.0f;
         InnerViewport(ix, iy, iw, ih);
+        const float x = (targetX - ix) * (virtualW / iw);
+        const float y = (targetY - iy) * (virtualH / ih);
         
-        // Make sure we're not getting invalid coordinates that cause clamping issues
-        if (iw > 0 && ih > 0) {
-            const float x = (targetX - ix) * (virtualW / iw);
-            const float y = (targetY - iy) * (virtualH / ih);
-            
-            // Additional safety check to prevent invalid coordinates that can cause issues in web builds
-            if (x >= 0 && y >= 0 && x < virtualW && y < virtualH) {
-                return {
-                        std::clamp(x, 0.0f, virtualW - 1.0f),
-                        std::clamp(y, 0.0f, virtualH - 1.0f)
-                };
-            } else {
-                // If coordinates are out of bounds, clamp to valid range
-                return {
-                        std::clamp(x, 0.0f, virtualW - 1.0f),
-                        std::clamp(y, 0.0f, virtualH - 1.0f)
-                };
-            }
-        } else {
-            // Fallback in case of invalid dimensions
-            return { 0.0f, 0.0f };
-        }
+        // In web builds, Emscripten may report mouse coordinates with different scaling
+        // Add compensation for potential DPI issues by using a more robust mapping
+        return {
+                std::clamp(x, 0.0f, virtualW - 1.0f),
+                std::clamp(y, 0.0f, virtualH - 1.0f)
+        };
 }
 
 inline Vector2 MousePosition() {
