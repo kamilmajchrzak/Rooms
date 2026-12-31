@@ -7,6 +7,49 @@
 
 #include "TouchInput.hpp"
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+
+// JS interop to get canvas scaling factor for proper DPI handling
+// This addresses the ImGui issue #8733 where mouse coordinates need scaling
+// due to CSS canvas sizing vs actual pixel size
+static inline float GetCanvasScaleX() {
+    static float scaleX = 1.0f;
+    static bool initialized = false;
+    if (!initialized) {
+        EM_ASM_ARGS({
+            if (typeof Module !== 'undefined' && Module.canvas) {
+                var canvas = Module.canvas;
+                var scaleX = canvas.width / canvas.clientWidth;
+                $0 = scaleX;
+            } else {
+                $0 = 1.0;
+            }
+        }, &scaleX);
+        initialized = true;
+    }
+    return scaleX;
+}
+
+static inline float GetCanvasScaleY() {
+    static float scaleY = 1.0f;
+    static bool initialized = false;
+    if (!initialized) {
+        EM_ASM_ARGS({
+            if (typeof Module !== 'undefined' && Module.canvas) {
+                var canvas = Module.canvas;
+                var scaleY = canvas.height / canvas.clientHeight;
+                $0 = scaleY;
+            } else {
+                $0 = 1.0;
+            }
+        }, &scaleY);
+        initialized = true;
+    }
+    return scaleY;
+}
+#endif
+
 // The game is laid out in a virtual space matching the screen orientation:
 // 1920x1080 in landscape and 1080x1920 in portrait. Each frame is rendered
 // into a render texture whose size matches the selected resolution in the
@@ -64,10 +107,27 @@ inline void InnerViewport(float &x, float &y, float &w, float &h) {
 // a touch callback) into the current virtual layout.
 inline Vector2 WindowToVirtual(Vector2 windowPosition) {
         const Rectangle dest = TargetDestinationRect();
+        
+#ifdef __EMSCRIPTEN__
+        // Get canvas scaling factor to handle DPI scaling issues
+        // This addresses the ImGui issue #8733 where mouse coordinates need scaling
+        // due to CSS canvas sizing vs actual pixel size
+        const float scaleX = GetCanvasScaleX();
+        const float scaleY = GetCanvasScaleY();
+        // Scale window position to canvas pixel coordinates
+        const float scaledX = windowPosition.x * scaleX;
+        const float scaledY = windowPosition.y * scaleY;
+        
+        const float targetX = (scaledX - dest.x) *
+                              (static_cast<float>(gTargetWidth) / dest.width);
+        const float targetY = (scaledY - dest.y) *
+                              (static_cast<float>(gTargetHeight) / dest.height);
+#else
         const float targetX = (windowPosition.x - dest.x) *
                               (static_cast<float>(gTargetWidth) / dest.width);
         const float targetY = (windowPosition.y - dest.y) *
                               (static_cast<float>(gTargetHeight) / dest.height);
+#endif
 
         const float virtualW = Width();
         const float virtualH = Height();
@@ -76,16 +136,10 @@ inline Vector2 WindowToVirtual(Vector2 windowPosition) {
         const float x = (targetX - ix) * (virtualW / iw);
         const float y = (targetY - iy) * (virtualH / ih);
         
-        // In web builds, Emscripten may report mouse coordinates with different scaling
-        // due to CSS canvas sizing vs actual pixel size. We need to account for this.
-        // The issue is that GetMousePosition returns coordinates in window space,
-        // but the transformation chain needs to account for any scaling.
-        
-        // Use a more robust mapping that works regardless of scaling
-        const float clampedX = std::max(0.0f, std::min(x, virtualW - 1.0f));
-        const float clampedY = std::max(0.0f, std::min(y, virtualH - 1.0f));
-        
-        return { clampedX, clampedY };
+        return {
+                std::max(0.0f, std::min(x, virtualW - 1.0f)),
+                std::max(0.0f, std::min(y, virtualH - 1.0f))
+        };
 }
 
 inline Vector2 MousePosition() {
@@ -102,7 +156,17 @@ inline void WarpMouse(Vector2 virtualPosition) {
         const Rectangle dest = TargetDestinationRect();
         const float x = dest.x + targetX * (dest.width / static_cast<float>(gTargetWidth));
         const float y = dest.y + targetY * (dest.height / static_cast<float>(gTargetHeight));
+        
+#ifdef __EMSCRIPTEN__
+        // Apply inverse scaling for web builds to handle DPI scaling
+        const float scaleX = GetCanvasScaleX();
+        const float scaleY = GetCanvasScaleY();
+        const float unscaledX = x / scaleX;
+        const float unscaledY = y / scaleY;
+        ::SetMousePosition(static_cast<int>(unscaledX), static_cast<int>(unscaledY));
+#else
         ::SetMousePosition(static_cast<int>(x), static_cast<int>(y));
+#endif
 }
 
 inline void BeginVirtualView(RenderTexture2D target, Color clearColor) {
