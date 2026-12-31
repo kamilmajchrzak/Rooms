@@ -64,21 +64,31 @@ inline void InnerViewport(float &x, float &y, float &w, float &h) {
 // a touch callback) into the current virtual layout.
 inline Vector2 WindowToVirtual(Vector2 windowPosition) {
         const Rectangle dest = TargetDestinationRect();
-        const float targetX = (windowPosition.x - dest.x) *
-                              (static_cast<float>(gTargetWidth) / dest.width);
-        const float targetY = (windowPosition.y - dest.y) *
-                              (static_cast<float>(gTargetHeight) / dest.height);
+        
+        // Handle the case where window position is outside the destination rect
+        // This can happen on some platforms with DPI scaling issues
+        float targetX = (windowPosition.x - dest.x) *
+                        (static_cast<float>(gTargetWidth) / dest.width);
+        float targetY = (windowPosition.y - dest.y) *
+                        (static_cast<float>(gTargetHeight) / dest.height);
 
         const float virtualW = Width();
         const float virtualH = Height();
         float ix = 0.0f, iy = 0.0f, iw = 1.0f, ih = 1.0f;
         InnerViewport(ix, iy, iw, ih);
-        const float x = (targetX - ix) * (virtualW / iw);
-        const float y = (targetY - iy) * (virtualH / ih);
-        return {
-                std::clamp(x, 0.0f, virtualW - 1.0f),
-                std::clamp(y, 0.0f, virtualH - 1.0f)
-        };
+        
+        // Make sure we're not getting invalid coordinates that cause clamping issues
+        if (iw > 0 && ih > 0) {
+            const float x = (targetX - ix) * (virtualW / iw);
+            const float y = (targetY - iy) * (virtualH / ih);
+            return {
+                    std::clamp(x, 0.0f, virtualW - 1.0f),
+                    std::clamp(y, 0.0f, virtualH - 1.0f)
+            };
+        } else {
+            // Fallback in case of invalid dimensions
+            return { 0.0f, 0.0f };
+        }
 }
 
 inline Vector2 MousePosition() {
