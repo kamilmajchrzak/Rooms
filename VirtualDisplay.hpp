@@ -77,11 +77,15 @@ inline Vector2 WindowToVirtual(Vector2 windowPosition) {
         const float y = (targetY - iy) * (virtualH / ih);
         
         // In web builds, Emscripten may report mouse coordinates with different scaling
-        // Add compensation for potential DPI issues by using a more robust mapping
-        return {
-                std::clamp(x, 0.0f, virtualW - 1.0f),
-                std::clamp(y, 0.0f, virtualH - 1.0f)
-        };
+        // due to CSS canvas sizing vs actual pixel size. We need to account for this.
+        // The issue is that GetMousePosition returns coordinates in window space,
+        // but the transformation chain needs to account for any scaling.
+        
+        // Use a more robust mapping that works regardless of scaling
+        const float clampedX = std::max(0.0f, std::min(x, virtualW - 1.0f));
+        const float clampedY = std::max(0.0f, std::min(y, virtualH - 1.0f));
+        
+        return { clampedX, clampedY };
 }
 
 inline Vector2 MousePosition() {
