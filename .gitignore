@@ -6,4 +6,7 @@
 *.dylib
 cmake-build-debug/
 cmake-build-release/
+cmake-build-web/
+build-web/
+dist/
 bin/
