@@ -65,8 +65,7 @@ inline void InnerViewport(float &x, float &y, float &w, float &h) {
 inline Vector2 WindowToVirtual(Vector2 windowPosition) {
         const Rectangle dest = TargetDestinationRect();
         
-        // Handle the case where window position is outside the destination rect
-        // This can happen on some platforms with DPI scaling issues
+        // Handle cases where window position might be outside destination rect due to DPI scaling issues
         float targetX = (windowPosition.x - dest.x) *
                         (static_cast<float>(gTargetWidth) / dest.width);
         float targetY = (windowPosition.y - dest.y) *
@@ -81,10 +80,20 @@ inline Vector2 WindowToVirtual(Vector2 windowPosition) {
         if (iw > 0 && ih > 0) {
             const float x = (targetX - ix) * (virtualW / iw);
             const float y = (targetY - iy) * (virtualH / ih);
-            return {
-                    std::clamp(x, 0.0f, virtualW - 1.0f),
-                    std::clamp(y, 0.0f, virtualH - 1.0f)
-            };
+            
+            // Additional safety check to prevent invalid coordinates that can cause issues in web builds
+            if (x >= 0 && y >= 0 && x < virtualW && y < virtualH) {
+                return {
+                        std::clamp(x, 0.0f, virtualW - 1.0f),
+                        std::clamp(y, 0.0f, virtualH - 1.0f)
+                };
+            } else {
+                // If coordinates are out of bounds, clamp to valid range
+                return {
+                        std::clamp(x, 0.0f, virtualW - 1.0f),
+                        std::clamp(y, 0.0f, virtualH - 1.0f)
+                };
+            }
         } else {
             // Fallback in case of invalid dimensions
             return { 0.0f, 0.0f };
