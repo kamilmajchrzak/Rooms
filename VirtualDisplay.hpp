@@ -5,14 +5,26 @@
 #include <raylib.h>
 #include <rlgl.h>
 
-// The game is laid out in a fixed 1920x1080 virtual space. Each frame is
-// rendered into a render texture whose size matches the selected resolution
-// (letterboxing the 16:9 layout if needed) and then scaled into the real
-// window. This makes resolution changes work both windowed and in fullscreen.
+#include "TouchInput.hpp"
+
+// The game is laid out in a virtual space matching the screen orientation:
+// 1920x1080 in landscape and 1080x1920 in portrait. Each frame is rendered
+// into a render texture whose size matches the selected resolution in the
+// current orientation, then scaled into the real window. This makes
+// resolution changes, fullscreen and phone rotation work consistently.
 namespace vdisplay {
 
-inline constexpr float kWidth = 1920.0f;
-inline constexpr float kHeight = 1080.0f;
+inline bool IsPortrait() {
+        return GetScreenWidth() < GetScreenHeight() && touchinput::IsMobileLayout();
+}
+
+inline float Width() {
+        return IsPortrait() ? 1080.0f : 1920.0f;
+}
+
+inline float Height() {
+        return IsPortrait() ? 1920.0f : 1080.0f;
+}
 
 inline int gTargetWidth = 1920;
 inline int gTargetHeight = 1080;
@@ -35,38 +47,51 @@ inline Rectangle TargetDestinationRect() {
         return { (winW - w) * 0.5f, (winH - h) * 0.5f, w, h };
 }
 
-// The 16:9 game area inside the render target.
+// The virtual game area inside the render target.
 inline void InnerViewport(float &x, float &y, float &w, float &h) {
+        const float virtualW = Width();
+        const float virtualH = Height();
         const float targetW = static_cast<float>(gTargetWidth);
         const float targetH = static_cast<float>(gTargetHeight);
-        const float scale = std::min(targetW / kWidth, targetH / kHeight);
-        w = kWidth * scale;
-        h = kHeight * scale;
+        const float scale = std::min(targetW / virtualW, targetH / virtualH);
+        w = virtualW * scale;
+        h = virtualH * scale;
         x = (targetW - w) * 0.5f;
         y = (targetH - h) * 0.5f;
 }
 
-inline Vector2 MousePosition() {
+// Converts a raw window/screen coordinate (as returned by GetMousePosition or
+// a touch callback) into the current virtual layout.
+inline Vector2 WindowToVirtual(Vector2 windowPosition) {
         const Rectangle dest = TargetDestinationRect();
-        const Vector2 mouse = GetMousePosition();
-        const float targetX = (mouse.x - dest.x) * (static_cast<float>(gTargetWidth) / dest.width);
-        const float targetY = (mouse.y - dest.y) * (static_cast<float>(gTargetHeight) / dest.height);
+        const float targetX = (windowPosition.x - dest.x) *
+                              (static_cast<float>(gTargetWidth) / dest.width);
+        const float targetY = (windowPosition.y - dest.y) *
+                              (static_cast<float>(gTargetHeight) / dest.height);
 
+        const float virtualW = Width();
+        const float virtualH = Height();
         float ix = 0.0f, iy = 0.0f, iw = 1.0f, ih = 1.0f;
         InnerViewport(ix, iy, iw, ih);
-        const float x = (targetX - ix) * (kWidth / iw);
-        const float y = (targetY - iy) * (kHeight / ih);
+        const float x = (targetX - ix) * (virtualW / iw);
+        const float y = (targetY - iy) * (virtualH / ih);
         return {
-                std::clamp(x, 0.0f, kWidth - 1.0f),
-                std::clamp(y, 0.0f, kHeight - 1.0f)
+                std::clamp(x, 0.0f, virtualW - 1.0f),
+                std::clamp(y, 0.0f, virtualH - 1.0f)
         };
 }
 
+inline Vector2 MousePosition() {
+        return WindowToVirtual(GetMousePosition());
+}
+
 inline void WarpMouse(Vector2 virtualPosition) {
+        const float virtualW = Width();
+        const float virtualH = Height();
         float ix = 0.0f, iy = 0.0f, iw = 1.0f, ih = 1.0f;
         InnerViewport(ix, iy, iw, ih);
-        const float targetX = ix + virtualPosition.x * (iw / kWidth);
-        const float targetY = iy + virtualPosition.y * (ih / kHeight);
+        const float targetX = ix + virtualPosition.x * (iw / virtualW);
+        const float targetY = iy + virtualPosition.y * (ih / virtualH);
         const Rectangle dest = TargetDestinationRect();
         const float x = dest.x + targetX * (dest.width / static_cast<float>(gTargetWidth));
         const float y = dest.y + targetY * (dest.height / static_cast<float>(gTargetHeight));
@@ -82,7 +107,7 @@ inline void BeginVirtualView(RenderTexture2D target, Color clearColor) {
         InnerViewport(ix, iy, iw, ih);
         rlPushMatrix();
         rlTranslatef(ix, iy, 0.0f);
-        rlScalef(iw / kWidth, ih / kHeight, 1.0f);
+        rlScalef(iw / Width(), ih / Height(), 1.0f);
 }
 
 inline void EndVirtualView() {
@@ -90,9 +115,9 @@ inline void EndVirtualView() {
         EndTextureMode();
 }
 
-inline void Present(Texture2D texture) {
+inline void Present(Texture2D texture, Color clearColor = BLACK) {
         SetTargetSize(texture.width, texture.height);
-        ClearBackground(BLACK);
+        ClearBackground(clearColor);
         const Rectangle source = {
                 0.0f, 0.0f,
                 static_cast<float>(texture.width),

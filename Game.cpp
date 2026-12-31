@@ -1,5 +1,6 @@
 #include "Game.hpp"
 #include "VirtualDisplay.hpp"
+#include "TouchInput.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -41,6 +42,7 @@ Game::Game(int density, int screenWidth, int screenHeight, Player* player,
     world_center_.x = (screenWidth / 2);
     world_center_.y = (screenHeight / 2);
     rng_.seed(std::random_device{}());
+    touchinput::ResetForNewGame();
     RegenerateLevel();
     timerResetRequested_ = false;
 }
@@ -75,6 +77,7 @@ Game::Game(const levelgen::LevelSpec& spec, int screenWidth, int screenHeight, P
     world_center_.x = (screenWidth / 2);
     world_center_.y = (screenHeight / 2);
     rng_.seed(std::random_device{}());
+    touchinput::ResetForNewGame();
 
     ResizeLevel(density_);
     const int expectedRooms = density_ * density_;
@@ -139,6 +142,7 @@ Game::Game(const OnlineSnapshot& snapshot, int screenWidth, int screenHeight,
     world_center_.x = (screenWidth / 2);
     world_center_.y = (screenHeight / 2);
     rng_.seed(std::random_device{}());
+    touchinput::ResetForNewGame();
     clientMode_ = true;
     remoteP2_ = true;
     ApplyNetworkSnapshot(snapshot);
@@ -299,13 +303,17 @@ void Game::RebuildGrid()
     all_rooms_width_ = static_cast<int>((density_ * stride) - gap_);
     all_rooms_height_ = static_cast<int>((density_ * stride) - gap_);
 
-    // Scale the whole level down so it always fits centered in the window.
-    const float margin = 60.0f;
+    // Scale the whole level so it always fits centered in the window. On
+    // phones the board fills the smaller screen dimension edge-to-edge: full
+    // width in portrait and full height in landscape.
+    const bool mobile = touchinput::IsMobileLayout();
+    const float margin = mobile ? 0.0f : 60.0f;
     const float availableWidth = fmaxf(1.0f, screen_width_ - (2.0f * margin));
     const float availableHeight = fmaxf(1.0f, screen_height_ - (2.0f * margin));
     const float scaleX = availableWidth / static_cast<float>(all_rooms_width_);
     const float scaleY = availableHeight / static_cast<float>(all_rooms_height_);
-    levelScale_ = fminf(1.0f, fminf(scaleX, scaleY));
+    const float fitScale = fminf(scaleX, scaleY);
+    levelScale_ = mobile ? fitScale : fminf(1.0f, fitScale);
     if (player_ != nullptr)
     {
         player_->SetScale(levelScale_);
@@ -845,7 +853,7 @@ void Game::TryStartRoomMove(Player *player, MoveState &move, int deltaCol, int d
     {
         if (player_ != nullptr)
         {
-            if (control_ == ControlScheme::Mouse)
+            if (control_ == ControlScheme::Mouse && !touchinput::IsTouchMode())
             {
                 int otherCol = -1;
                 int otherRow = -1;
@@ -934,7 +942,8 @@ void Game::UpdateCoopPositions()
     bool p1HasRoom = false;
     bool p2HasRoom = false;
 
-    if (control_ == ControlScheme::Mouse)
+    const bool p1UsesRoomState = control_ != ControlScheme::Mouse || touchinput::IsTouchMode();
+    if (!p1UsesRoomState)
     {
         p1HasRoom = FindRoomAtPosition(player_->GetPosition(), p1Col, p1Row);
     }
@@ -955,7 +964,7 @@ void Game::UpdateCoopPositions()
     const bool shared = p1HasRoom && p2HasRoom && p1Col == p2Col && p1Row == p2Row;
     const float offset = kSharedRoomOffset * levelScale_;
 
-    if (control_ != ControlScheme::Mouse && p1HasRoom && !p1Move_.animating)
+    if (p1UsesRoomState && p1HasRoom && !p1Move_.animating)
     {
         Vector2 rest = GetRoomCenter(p1Col, p1Row);
         if (shared) rest.x -= offset;
@@ -967,6 +976,70 @@ void Game::UpdateCoopPositions()
         if (shared) rest.x += offset;
         player2_->SetPosition(rest);
     }
+}
+
+bool Game::UpdateTouchControls()
+{
+    const touchinput::State touch = touchinput::ReadState();
+    const float dt = std::min(GetFrameTime(), 0.05f);
+    bool tap = false;
+
+    touchFeedback_ = std::max(0.0f, touchFeedback_ - dt * 2.5f);
+
+    if (touch.tapSerial > touchLastTapSerial_)
+    {
+        tap = true;
+        touchLastTapSerial_ = touch.tapSerial;
+    }
+    else if (touch.tapSerial < touchLastTapSerial_)
+    {
+        touchLastTapSerial_ = touch.tapSerial;
+    }
+
+    if (touch.swipeSerial > touchLastSwipeSerial_)
+    {
+        touchLastSwipeSerial_ = touch.swipeSerial;
+        touchDirX_ = touch.swipeDirX;
+        touchDirY_ = touch.swipeDirY;
+        touchFeedback_ = 1.0f;
+        if (!p1Move_.animating && (touchDirX_ != 0 || touchDirY_ != 0))
+        {
+            // Horizontal screen swipe moves along room columns (left/right),
+            // vertical screen swipe moves along room rows (up/down).
+            const int deltaCol = touchDirY_;
+            const int deltaRow = touchDirX_;
+            TryStartRoomMove(player_, p1Move_, deltaCol, deltaRow);
+        }
+    }
+    else if (touch.swipeSerial < touchLastSwipeSerial_)
+    {
+        touchLastSwipeSerial_ = touch.swipeSerial;
+    }
+
+    if (touch.active)
+    {
+        if (touchId_ != touch.id)
+        {
+            touchId_ = touch.id;
+            touchDown_ = true;
+            touchStart_ = touch.start;
+        }
+        touchCurrent_ = touch.current;
+    }
+    else
+    {
+        touchDown_ = false;
+        touchId_ = -1;
+    }
+
+    return tap;
+}
+
+void Game::ClearTouchState()
+{
+    touchDown_ = false;
+    touchId_ = -1;
+    touchFeedback_ = 0.0f;
 }
 
 void Game::UpdateBonuses()
@@ -1332,6 +1405,10 @@ void Game::DrawMinotaurs() const
 void Game::Update()
 {
     const bool canControl = !clientMode_ && inputEnabled_ && !won_ && !lost_;
+    if (!canControl)
+    {
+        ClearTouchState();
+    }
 
     // Regenerating the level is only allowed in FREE mode (never in timed modes).
     auto p2UsesKey = [&](int key) {
@@ -1372,31 +1449,43 @@ void Game::Update()
     {
         UpdateBonuses();
 
+        bool touchTap = false;
         if (control_ == ControlScheme::Mouse)
         {
-            if (skipMouseFrame_)
+            if (touchinput::IsTouchMode())
             {
-                skipMouseFrame_ = false;
+                if (p1Move_.animating)
+                {
+                    UpdateKeyboardMove(player_, p1Move_);
+                }
+                touchTap = UpdateTouchControls();
             }
             else
             {
-                // Move the player toward the mouse and resolve collisions with room walls.
-                const Vector2 target = vdisplay::MousePosition();
-                Vector2 current = player_->GetPosition();
-                const Vector2 delta = { target.x - current.x, target.y - current.y };
-                const float distance = sqrtf(delta.x * delta.x + delta.y * delta.y);
-                const float stepSize = 4.0f;
-                int steps = static_cast<int>(ceilf(distance / stepSize));
-                if (steps < 1) steps = 1;
-                if (steps > 512) steps = 512;
-
-                for (int i = 0; i < steps; i++)
+                if (skipMouseFrame_)
                 {
-                    current.x += delta.x / steps;
-                    current.y += delta.y / steps;
-                    ResolvePlayerCollisions(current);
+                    skipMouseFrame_ = false;
                 }
-                player_->SetPosition(current);
+                else
+                {
+                    // Move the player toward the mouse and resolve collisions with room walls.
+                    const Vector2 target = vdisplay::MousePosition();
+                    Vector2 current = player_->GetPosition();
+                    const Vector2 delta = { target.x - current.x, target.y - current.y };
+                    const float distance = sqrtf(delta.x * delta.x + delta.y * delta.y);
+                    const float stepSize = 4.0f;
+                    int steps = static_cast<int>(ceilf(distance / stepSize));
+                    if (steps < 1) steps = 1;
+                    if (steps > 512) steps = 512;
+
+                    for (int i = 0; i < steps; i++)
+                    {
+                        current.x += delta.x / steps;
+                        current.y += delta.y / steps;
+                        ResolvePlayerCollisions(current);
+                    }
+                    player_->SetPosition(current);
+                }
             }
         }
         else
@@ -1420,7 +1509,14 @@ void Game::Update()
         bool rotateP2 = false;
         if (control_ == ControlScheme::Mouse)
         {
-            if (!p1Move_.animating && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) rotateP1 = true;
+            if (touchinput::IsTouchMode())
+            {
+                if (!p1Move_.animating && touchTap) rotateP1 = true;
+            }
+            else if (!p1Move_.animating && IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
+            {
+                rotateP1 = true;
+            }
             if (player2_ != nullptr && !remoteP2_ && !p2Move_.animating && IsKeyPressed(p2Keys_.rotate)) rotateP2 = true;
         }
         else
@@ -1532,6 +1628,132 @@ Game::~Game()
 {
     //std::cout<<"Game closed\n";
 };
+
+void Game::SetViewportSize(int screenWidth, int screenHeight)
+{
+    if (screenWidth == screen_width_ && screenHeight == screen_height_) return;
+    const Vector2 oldCenter = world_center_;
+    const float oldScale = levelScale_;
+
+    int p1Col = -1, p1Row = -1, p2Col = -1, p2Row = -1;
+    bool p1HasRoom = player_ != nullptr && FindRoomAtPosition(player_->GetPosition(), p1Col, p1Row);
+    bool p2HasRoom = player2_ != nullptr && FindRoomAtPosition(player2_->GetPosition(), p2Col, p2Row);
+
+    screen_width_ = screenWidth;
+    screen_height_ = screenHeight;
+    world_center_.x = screenWidth / 2.0f;
+    world_center_.y = screenHeight / 2.0f;
+    RebuildGrid();
+
+    if (fabsf(levelScale_ - oldScale) > 0.0001f)
+    {
+        // Different fit scale (unusual): re-anchor players to their rooms.
+        if (p1HasRoom)
+        {
+            const Vector2 center = GetRoomCenter(p1Col, p1Row);
+            player_->SetPosition(center);
+            p1Move_.from = center;
+            p1Move_.to = center;
+            p1Move_.roomCol = p1Col;
+            p1Move_.roomRow = p1Row;
+            p1Move_.animating = false;
+        }
+        if (p2HasRoom)
+        {
+            const Vector2 center = GetRoomCenter(p2Col, p2Row);
+            player2_->SetPosition(center);
+            p2Move_.from = center;
+            p2Move_.to = center;
+            p2Move_.roomCol = p2Col;
+            p2Move_.roomRow = p2Row;
+            p2Move_.animating = false;
+        }
+        // Minotaurs keep their previous relative offsets scaled to the new size.
+        for (auto &minotaur : minotaurs_)
+        {
+            minotaur.position = {
+                world_center_.x + (minotaur.position.x - oldCenter.x) * (levelScale_ / oldScale),
+                world_center_.y + (minotaur.position.y - oldCenter.y) * (levelScale_ / oldScale)
+            };
+            minotaur.from = minotaur.position;
+            minotaur.to = minotaur.position;
+            minotaur.moving = false;
+        }
+    }
+    else
+    {
+        // Same board scale (portrait <-> landscape): shift everything with the
+        // board so the whole level rotates around the new screen center.
+        const Vector2 delta = { world_center_.x - oldCenter.x, world_center_.y - oldCenter.y };
+        auto shift = [&](Vector2 &point) {
+            point.x += delta.x;
+            point.y += delta.y;
+        };
+        auto shiftMove = [&](MoveState &move) {
+            shift(move.from);
+            shift(move.to);
+        };
+        if (player_ != nullptr)
+        {
+            Vector2 pos = player_->GetPosition();
+            shift(pos);
+            player_->SetPosition(pos);
+        }
+        if (player2_ != nullptr)
+        {
+            Vector2 pos = player2_->GetPosition();
+            shift(pos);
+            player2_->SetPosition(pos);
+        }
+        shiftMove(p1Move_);
+        shiftMove(p2Move_);
+        for (auto &minotaur : minotaurs_)
+        {
+            shift(minotaur.position);
+            shift(minotaur.from);
+            shift(minotaur.to);
+        }
+        touchStart_.x += delta.x;
+        touchStart_.y += delta.y;
+        touchCurrent_.x += delta.x;
+        touchCurrent_.y += delta.y;
+    }
+}
+
+bool Game::IsTouchGestureActive() const
+{
+    return touchDown_;
+}
+
+bool Game::IsTouchDragging() const
+{
+    return touchFeedback_ > 0.0f;
+}
+
+float Game::GetTouchFeedback() const
+{
+    return touchFeedback_;
+}
+
+Vector2 Game::GetTouchStart() const
+{
+    return touchStart_;
+}
+
+Vector2 Game::GetTouchCurrent() const
+{
+    return touchCurrent_;
+}
+
+int Game::GetTouchDirectionX() const
+{
+    return touchDirX_;
+}
+
+int Game::GetTouchDirectionY() const
+{
+    return touchDirY_;
+}
 
 
 void DrawCross(float x_position, float y_position)

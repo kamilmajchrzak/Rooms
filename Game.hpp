@@ -119,6 +119,20 @@ class Game
         float colorBonusTime_ = 0.0f;
         int colorBonusColor_ = 0;
         float levelScale_ = 1.0f;
+        // Touch gesture state (web/mobile): one quick swipe flick makes one
+        // discrete move in a cardinal direction (like an arrow key), and a tap
+        // rotates the current room color.
+        bool touchDown_ = false;
+        int touchId_ = -1;
+        int touchDirX_ = 0;
+        int touchDirY_ = 0;
+        int touchLastTapSerial_ = 0;
+        int touchLastSwipeSerial_ = 0;
+        float touchFeedback_ = 0.0f;
+        Vector2 touchStart_ = { 0.0f, 0.0f };
+        Vector2 touchCurrent_ = { 0.0f, 0.0f };
+        bool UpdateTouchControls();
+        void ClearTouchState();
         void RebuildGrid();
         void ResizeLevel(int newDensity);
         float PlayerRadius() const;
@@ -200,6 +214,14 @@ class Game
         float OpenBonusTimeLeft() const;
         bool HasColorBonus() const;
         float ColorBonusTimeLeft() const;
+        void SetViewportSize(int screenWidth, int screenHeight);
+        bool IsTouchGestureActive() const;
+        bool IsTouchDragging() const;
+        float GetTouchFeedback() const;
+        Vector2 GetTouchStart() const;
+        Vector2 GetTouchCurrent() const;
+        int GetTouchDirectionX() const;
+        int GetTouchDirectionY() const;
 };
 
 //Helpers

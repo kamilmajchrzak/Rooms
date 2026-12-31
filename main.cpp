@@ -11,6 +11,7 @@
 #include <optional>
 #include <random>
 #include <string>
+#include <utility>
 #include <vector>
 #include <raylib.h>
 #include <raymath.h>
@@ -24,6 +25,7 @@
 #include "VirtualDisplay.hpp"
 #include "WebPlatform.hpp"
 #include "GameCursor.hpp"
+#include "TouchInput.hpp"
 
 using namespace std;
 
@@ -328,6 +330,506 @@ bool DrawButton(Rectangle rect, const char *label, bool selected, int fontSize) 
     return hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
 }
 
+
+
+int DrawMenuMobilePortrait(int screenWidth, int screenHeight,
+                           int &selectedSize, int &selectedDifficulty,
+                           int &selectedControl, int &selectedMode, int &selectedTimeAttack,
+                           const std::string &loadedName, bool &secondPlayerEnabled,
+                           bool &twinStartEnabled, bool &bonusesEnabled, int &minotaurCount,
+                           int &roomColorCount,
+                           double bestTimes[kMaxSize + 1][kDifficultyCount]) {
+    const Color titleColor = { 125, 50, 10, 255 };
+    const Color labelColor = { 100, 55, 25, 255 };
+    const Color infoColor = { 145, 55, 0, 255 };
+    const Color hintColor = { 105, 65, 35, 255 };
+
+    const char *title = "ROOMS";
+    const int titleFont = 112;
+    DrawText(title, (screenWidth - MeasureText(title, titleFont)) / 2, 26, titleFont, titleColor);
+
+    const int labelFont = 38;
+    const float centerX = screenWidth / 2.0f;
+    int action = 0;
+
+    // --- Level size: 4 x 2 grid of large touch-friendly buttons ---
+    const char *sizeLabel = "SELECT LEVEL SIZE";
+    DrawText(sizeLabel, (screenWidth - MeasureText(sizeLabel, labelFont)) / 2, 164, labelFont, labelColor);
+    const int sizeCount = kMaxSize - kMinSize + 1;
+    const float sizeButtonW = 238.0f;
+    const float sizeButtonH = 102.0f;
+    const float sizeGapX = 14.0f;
+    const float sizeGapY = 14.0f;
+    const float sizesTotalW = 4.0f * sizeButtonW + 3.0f * sizeGapX;
+    const float sizesStartX = (screenWidth - sizesTotalW) / 2.0f;
+    for (int i = 0; i < sizeCount; i++) {
+        const int size = kMinSize + i;
+        const int col = i % 4;
+        const int row = i / 4;
+        Rectangle rect = {
+            sizesStartX + col * (sizeButtonW + sizeGapX),
+            214.0f + row * (sizeButtonH + sizeGapY),
+            sizeButtonW, sizeButtonH
+        };
+        char label[16];
+        snprintf(label, sizeof(label), "%dx%d", size, size);
+        if (DrawButton(rect, label, selectedSize == size, 42)) {
+            selectedSize = size;
+        }
+    }
+
+    // --- Difficulty ---
+    const char *diffLabel = "SELECT DIFFICULTY";
+    DrawText(diffLabel, (screenWidth - MeasureText(diffLabel, labelFont)) / 2, 468, labelFont, labelColor);
+    const float diffButtonW = 310.0f;
+    const float diffButtonH = 104.0f;
+    const float diffGap = 18.0f;
+    const float diffsTotalW = kDifficultyCount * diffButtonW + (kDifficultyCount - 1) * diffGap;
+    const float diffsStartX = (screenWidth - diffsTotalW) / 2.0f;
+    for (int d = 0; d < kDifficultyCount; d++) {
+        Rectangle rect = { diffsStartX + d * (diffButtonW + diffGap), 514.0f, diffButtonW, diffButtonH };
+        if (DrawButton(rect, kDifficultyLabels[d], selectedDifficulty == d, 42)) {
+            selectedDifficulty = d;
+        }
+    }
+
+    // --- Controls ---
+    const char *controlLabel = "SELECT CONTROLS";
+    DrawText(controlLabel, (screenWidth - MeasureText(controlLabel, labelFont)) / 2, 654, labelFont, labelColor);
+    const char *mobileControlLabels[kControlCount] = { "MOUSE / TOUCH", "KEYBOARD" };
+    const float controlW = 480.0f;
+    const float controlH = 104.0f;
+    const float controlsGap = 20.0f;
+    const float controlsStartX = (screenWidth - (2.0f * controlW + controlsGap)) / 2.0f;
+    for (int i = 0; i < kControlCount; i++) {
+        Rectangle rect = { controlsStartX + i * (controlW + controlsGap), 700.0f, controlW, controlH };
+        if (DrawButton(rect, mobileControlLabels[i], selectedControl == i, 38)) {
+            selectedControl = i;
+        }
+    }
+
+    // --- Game mode ---
+    const char *modeLabel = "SELECT GAME MODE";
+    DrawText(modeLabel, (screenWidth - MeasureText(modeLabel, labelFont)) / 2, 840, labelFont, labelColor);
+    const float modeButtonW = 310.0f;
+    const float modeButtonH = 104.0f;
+    const float modeGap = 18.0f;
+    const float modesTotalW = kModeCount * modeButtonW + (kModeCount - 1) * modeGap;
+    const float modesStartX = (screenWidth - modesTotalW) / 2.0f;
+    for (int m = 0; m < kModeCount; m++) {
+        Rectangle rect = { modesStartX + m * (modeButtonW + modeGap), 886.0f, modeButtonW, modeButtonH };
+        if (DrawButton(rect, kModeLabels[m], selectedMode == m, 36)) {
+            selectedMode = m;
+        }
+    }
+
+    // --- Mode duration selector / info row ---
+    if (selectedMode == 1) {
+        const float durW = 220.0f;
+        const float durH = 92.0f;
+        const float durGap = 20.0f;
+        const float dursTotalW = kTimeAttackCount * durW + (kTimeAttackCount - 1) * durGap;
+        const float dursStartX = (screenWidth - dursTotalW) / 2.0f;
+        const float dursY = 1008.0f;
+        for (int i = 0; i < kTimeAttackCount; i++) {
+            Rectangle rect = { dursStartX + i * (durW + durGap), dursY, durW, durH };
+            char label[16];
+            snprintf(label, sizeof(label), "%d s", kTimeAttackOptions[i]);
+            if (DrawButton(rect, label, selectedTimeAttack == i, 40)) {
+                selectedTimeAttack = i;
+            }
+        }
+    } else if (selectedMode == 2) {
+        char info[160];
+        const double best = bestTimes[selectedSize][selectedDifficulty];
+        if (best >= 0.0) {
+            snprintf(info, sizeof(info), "BEST TIME (%dx%d %s): %.2f s",
+                     selectedSize, selectedSize, kDifficultyLabels[selectedDifficulty], best);
+        } else {
+            snprintf(info, sizeof(info), "BEST TIME (%dx%d %s): --",
+                     selectedSize, selectedSize, kDifficultyLabels[selectedDifficulty]);
+        }
+        DrawText(info, (screenWidth - MeasureText(info, 35)) / 2, 1034, 35, infoColor);
+    } else {
+        const char *freeInfo = "FREE MODE: no timer - relax and solve at your own pace";
+        DrawText(freeInfo, (screenWidth - MeasureText(freeInfo, 32)) / 2, 1036, 32, infoColor);
+    }
+
+    // --- Settings rows (2 columns) ---
+    const float settingsW = 480.0f;
+    const float settingsH = 104.0f;
+    const float leftX = 50.0f;
+    const float rightX = 550.0f;
+
+    Rectangle p2Rect = { leftX, 1132.0f, settingsW, settingsH };
+    if (DrawButton(p2Rect, secondPlayerEnabled ? "2ND PLAYER: ON" : "2ND PLAYER: OFF",
+                   secondPlayerEnabled, 36)) {
+        secondPlayerEnabled = !secondPlayerEnabled;
+    }
+    Rectangle bonusRect = { rightX, 1132.0f, settingsW, settingsH };
+    if (DrawButton(bonusRect, bonusesEnabled ? "BONUSES : [ X ]" : "BONUSES : [   ]",
+                   bonusesEnabled, 36)) {
+        bonusesEnabled = !bonusesEnabled;
+    }
+    Rectangle twinRect = { leftX, 1250.0f, settingsW, settingsH };
+    if (DrawButton(twinRect, twinStartEnabled ? "TWIN START: ON" : "TWIN START: OFF",
+                   twinStartEnabled, 36)) {
+        twinStartEnabled = !twinStartEnabled;
+    }
+    Rectangle optionsRect = { rightX, 1250.0f, settingsW, settingsH };
+    if (DrawButton(optionsRect, "OPTIONS", false, 36)) {
+        action = 3;
+    }
+
+    // --- Minotaurs / room colors steppers ---
+    const float row2Y = 1368.0f;
+    const float row2H = 104.0f;
+    const float stepW = 68.0f;
+    const float stepGap = 6.0f;
+    DrawText("MINOTAURS", static_cast<int>(leftX), static_cast<int>(row2Y + 34.0f),
+             32, labelColor);
+    const float minusX = leftX + 205.0f;
+    Rectangle minusRect = { minusX, row2Y, stepW, row2H };
+    if (DrawButton(minusRect, "-", false, 44) && minotaurCount > 0) {
+        minotaurCount--;
+    }
+    Rectangle countRect = { minusX + stepW + stepGap, row2Y, stepW, row2H };
+    DrawRectangleRec(countRect, Color{ 62, 42, 28, 250 });
+    DrawRectangleLinesEx(countRect, 3, Color{ 145, 105, 75, 255 });
+    char minoCountLabel[16];
+    snprintf(minoCountLabel, sizeof(minoCountLabel), "%d", minotaurCount);
+    DrawText(minoCountLabel,
+             static_cast<int>(countRect.x + (countRect.width - MeasureText(minoCountLabel, 44)) / 2.0f),
+             static_cast<int>(countRect.y + (countRect.height - 44) / 2.0f),
+             44, WHITE);
+    Rectangle plusRect = { countRect.x + stepW + stepGap, row2Y, stepW, row2H };
+    if (DrawButton(plusRect, "+", false, 44) && minotaurCount < kMaxMinotaurs) {
+        minotaurCount++;
+    }
+
+    DrawText("COLORS", static_cast<int>(rightX), static_cast<int>(row2Y + 34.0f),
+             32, labelColor);
+    const float colorMinusX = rightX + 155.0f;
+    Rectangle colorMinusRect = { colorMinusX, row2Y, stepW, row2H };
+    if (DrawButton(colorMinusRect, "-", false, 44) && roomColorCount > 1) {
+        roomColorCount--;
+    }
+    Rectangle colorCountRect = { colorMinusX + stepW + stepGap, row2Y, stepW, row2H };
+    DrawRectangleRec(colorCountRect, Color{ 62, 42, 28, 250 });
+    DrawRectangleLinesEx(colorCountRect, 3, Color{ 145, 105, 75, 255 });
+    char colorCountLabel[16];
+    snprintf(colorCountLabel, sizeof(colorCountLabel), "%d", roomColorCount);
+    DrawText(colorCountLabel,
+             static_cast<int>(colorCountRect.x + (colorCountRect.width - MeasureText(colorCountLabel, 44)) / 2.0f),
+             static_cast<int>(colorCountRect.y + (colorCountRect.height - 44) / 2.0f),
+             44, WHITE);
+    Rectangle colorPlusRect = { colorCountRect.x + stepW + stepGap, row2Y, stepW, row2H };
+    if (DrawButton(colorPlusRect, "+", false, 44) && roomColorCount < kMaxRoomColors) {
+        roomColorCount++;
+    }
+
+    // --- START / LOAD LEVEL ---
+    Rectangle startRect = { 30.0f, 1506.0f, 500.0f, 132.0f };
+    Rectangle loadRect = { 550.0f, 1506.0f, 500.0f, 132.0f };
+    {
+        const Vector2 mouse = vdisplay::MousePosition();
+        const bool hover = CheckCollisionPointRec(mouse, startRect);
+        DrawRectangleRec(startRect, hover ? Color{ 45, 150, 80, 255 } : Color{ 30, 110, 60, 255 });
+        DrawRectangleLinesEx(startRect, 5, hover ? GREEN : LIME);
+        const char *startText = "START";
+        const int startFont = 58;
+        DrawText(startText,
+                 static_cast<int>(startRect.x + (startRect.width - MeasureText(startText, startFont)) / 2.0f),
+                 static_cast<int>(startRect.y + (startRect.height - startFont) / 2.0f),
+                 startFont, WHITE);
+        if (hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            action = 1;
+        }
+    }
+    if (DrawButton(loadRect, "LOAD LEVEL", false, 44)) {
+        action = 2;
+    }
+
+    if (!loadedName.empty()) {
+        const std::string loadedText = "LOADED: " + loadedName;
+        const int loadedFont = 28;
+        const int loadedW = MeasureText(loadedText.c_str(), loadedFont);
+        const int loadedX = std::max(20, (screenWidth - loadedW) / 2 - 80);
+        DrawText(loadedText.c_str(), loadedX, 1664, loadedFont, Color{ 30, 105, 55, 255 });
+        Rectangle clearRect = { static_cast<float>(loadedX + loadedW + 14), 1654.0f, 142.0f, 52.0f };
+        if (DrawButton(clearRect, "CLEAR", false, 28)) {
+            action = 4;
+        }
+    }
+
+    const char *hint1 = "Swipe across the board to move   |   Tap once to rotate rooms";
+    const char *hint2 = "SPRINT = best time   |   TIME ATTACK = fixed limit   |   FREE = no timer";
+    const char *hint3 = "In game press S (desktop) to save   |   MENU returns here";
+    DrawText(hint1, (screenWidth - MeasureText(hint1, 31)) / 2, 1732, 31, hintColor);
+    DrawText(hint2, (screenWidth - MeasureText(hint2, 27)) / 2, 1780, 27, hintColor);
+    DrawText(hint3, (screenWidth - MeasureText(hint3, 26)) / 2, 1824, 26, hintColor);
+
+    return action;
+}
+
+int DrawMenuMobile(int screenWidth, int screenHeight,
+                   int &selectedSize, int &selectedDifficulty,
+                   int &selectedControl, int &selectedMode, int &selectedTimeAttack,
+                   const std::string &loadedName, bool &secondPlayerEnabled,
+                   bool &twinStartEnabled, bool &bonusesEnabled, int &minotaurCount,
+                   int &roomColorCount,
+                   double bestTimes[kMaxSize + 1][kDifficultyCount]) {
+    const Color titleColor = { 125, 50, 10, 255 };
+    const Color labelColor = { 100, 55, 25, 255 };
+    const Color infoColor = { 145, 55, 0, 255 };
+    const Color hintColor = { 105, 65, 35, 255 };
+
+    const char *title = "ROOMS";
+    const int titleFont = 82;
+    DrawText(title, (screenWidth - MeasureText(title, titleFont)) / 2, 8, titleFont, titleColor);
+
+    const int labelFont = 30;
+
+    // --- Level size: one large row of 8 touch-friendly buttons ---
+    const char *sizeLabel = "SELECT LEVEL SIZE";
+    DrawText(sizeLabel, (screenWidth - MeasureText(sizeLabel, labelFont)) / 2, 100, labelFont, labelColor);
+    const int sizeCount = kMaxSize - kMinSize + 1;
+    const float sizeButtonW = 198.0f;
+    const float sizeButtonH = 70.0f;
+    const float sizeGap = 12.0f;
+    const float sizesTotalW = sizeCount * sizeButtonW + (sizeCount - 1) * sizeGap;
+    const float sizesStartX = (screenWidth - sizesTotalW) / 2.0f;
+    const float sizesY = 138.0f;
+    for (int i = 0; i < sizeCount; i++) {
+        const int size = kMinSize + i;
+        Rectangle rect = { sizesStartX + i * (sizeButtonW + sizeGap), sizesY, sizeButtonW, sizeButtonH };
+        char label[16];
+        snprintf(label, sizeof(label), "%dx%d", size, size);
+        if (DrawButton(rect, label, selectedSize == size, 34)) {
+            selectedSize = size;
+        }
+    }
+
+    // --- Difficulty ---
+    const char *diffLabel = "SELECT DIFFICULTY";
+    DrawText(diffLabel, (screenWidth - MeasureText(diffLabel, labelFont)) / 2, 228, labelFont, labelColor);
+    const float diffButtonW = 350.0f;
+    const float diffButtonH = 70.0f;
+    const float diffGap = 24.0f;
+    const float diffsTotalW = kDifficultyCount * diffButtonW + (kDifficultyCount - 1) * diffGap;
+    const float diffsStartX = (screenWidth - diffsTotalW) / 2.0f;
+    const float diffsY = 266.0f;
+    for (int d = 0; d < kDifficultyCount; d++) {
+        Rectangle rect = { diffsStartX + d * (diffButtonW + diffGap), diffsY, diffButtonW, diffButtonH };
+        if (DrawButton(rect, kDifficultyLabels[d], selectedDifficulty == d, 36)) {
+            selectedDifficulty = d;
+        }
+    }
+
+    // --- Controls (left column) and game mode (right column) ---
+    const char *controlLabel = "SELECT CONTROLS";
+    const float leftColX = 205.0f;
+    const float leftColW = 730.0f;
+    DrawText(controlLabel,
+             static_cast<int>(leftColX + (leftColW - MeasureText(controlLabel, labelFont)) / 2.0f),
+             350, labelFont, labelColor);
+    const char *mobileControlLabels[kControlCount] = { "MOUSE / TOUCH", "KEYBOARD" };
+    const float controlW = 355.0f;
+    const float controlH = 70.0f;
+    for (int i = 0; i < kControlCount; i++) {
+        Rectangle rect = { leftColX + i * (controlW + 20.0f), 386.0f, controlW, controlH };
+        if (DrawButton(rect, mobileControlLabels[i], selectedControl == i, 34)) {
+            selectedControl = i;
+        }
+    }
+
+    const char *modeLabel = "SELECT GAME MODE";
+    const float rightColX = 993.0f;
+    const float rightColW = 734.0f;
+    DrawText(modeLabel,
+             static_cast<int>(rightColX + (rightColW - MeasureText(modeLabel, labelFont)) / 2.0f),
+             350, labelFont, labelColor);
+    const float modeButtonW = 234.0f;
+    const float modeButtonH = 70.0f;
+    const float modeGap = 16.0f;
+    for (int m = 0; m < kModeCount; m++) {
+        Rectangle rect = { rightColX + m * (modeButtonW + modeGap), 386.0f, modeButtonW, modeButtonH };
+        if (DrawButton(rect, kModeLabels[m], selectedMode == m, 32)) {
+            selectedMode = m;
+        }
+    }
+
+    // --- Mode duration selector / info row ---
+    if (selectedMode == 1) {
+        const float durW = 210.0f;
+        const float durH = 60.0f;
+        const float durGap = 20.0f;
+        const float dursTotalW = kTimeAttackCount * durW + (kTimeAttackCount - 1) * durGap;
+        const float dursStartX = (screenWidth - dursTotalW) / 2.0f;
+        const float dursY = 472.0f;
+        for (int i = 0; i < kTimeAttackCount; i++) {
+            Rectangle rect = { dursStartX + i * (durW + durGap), dursY, durW, durH };
+            char label[16];
+            snprintf(label, sizeof(label), "%d s", kTimeAttackOptions[i]);
+            if (DrawButton(rect, label, selectedTimeAttack == i, 32)) {
+                selectedTimeAttack = i;
+            }
+        }
+    } else if (selectedMode == 2) {
+        char info[160];
+        const double best = bestTimes[selectedSize][selectedDifficulty];
+        if (best >= 0.0) {
+            snprintf(info, sizeof(info), "BEST TIME (%dx%d %s): %.2f s",
+                     selectedSize, selectedSize, kDifficultyLabels[selectedDifficulty], best);
+        } else {
+            snprintf(info, sizeof(info), "BEST TIME (%dx%d %s): --",
+                     selectedSize, selectedSize, kDifficultyLabels[selectedDifficulty]);
+        }
+        DrawText(info, (screenWidth - MeasureText(info, 31)) / 2, 486, 31, infoColor);
+    } else {
+        const char *freeInfo = "FREE MODE: no timer - relax and solve at your own pace";
+        DrawText(freeInfo, (screenWidth - MeasureText(freeInfo, 30)) / 2, 488, 30, infoColor);
+    }
+
+    // --- Settings row 1: 2nd player / bonuses / twin start / options ---
+    const float settingsH = 68.0f;
+    const bool showTwinStart = secondPlayerEnabled;
+    const float settingsW = showTwinStart ? 280.0f : 310.0f;
+    const float settingsGap = showTwinStart ? 16.0f : 20.0f;
+    const int row1Count = showTwinStart ? 4 : 3;
+    const float row1Total = row1Count * settingsW + (row1Count - 1) * settingsGap;
+    float row1X = (screenWidth - row1Total) / 2.0f;
+    const float row1Y = 552.0f;
+    const int row1Font = showTwinStart ? 30 : 32;
+
+    int action = 0;
+    Rectangle p2Rect = { row1X, row1Y, settingsW, settingsH };
+    if (DrawButton(p2Rect, secondPlayerEnabled ? "2ND PLAYER: ON" : "2ND PLAYER: OFF",
+                   secondPlayerEnabled, row1Font)) {
+        secondPlayerEnabled = !secondPlayerEnabled;
+    }
+    row1X += settingsW + settingsGap;
+
+    Rectangle bonusRect = { row1X, row1Y, settingsW, settingsH };
+    if (DrawButton(bonusRect, bonusesEnabled ? "BONUSES : [ X ]" : "BONUSES : [   ]",
+                   bonusesEnabled, row1Font)) {
+        bonusesEnabled = !bonusesEnabled;
+    }
+    row1X += settingsW + settingsGap;
+
+    if (showTwinStart) {
+        Rectangle twinRect = { row1X, row1Y, settingsW, settingsH };
+        if (DrawButton(twinRect, twinStartEnabled ? "TWIN START: ON" : "TWIN START: OFF",
+                       twinStartEnabled, row1Font)) {
+            twinStartEnabled = !twinStartEnabled;
+        }
+        row1X += settingsW + settingsGap;
+    }
+
+    Rectangle optionsRect = { row1X, row1Y, settingsW, settingsH };
+    if (DrawButton(optionsRect, "OPTIONS", false, row1Font)) {
+        action = 3;
+    }
+
+    // --- Settings row 2: minotaurs / room colors / load level ---
+    const float row2Y = 638.0f;
+    const float row2H = 68.0f;
+    const float stepW = 54.0f;
+    const float stepGap = 6.0f;
+    const float row2Total = 365.0f + 50.0f + 325.0f + 40.0f + 240.0f;
+    const float minoX = (screenWidth - row2Total) / 2.0f;
+    DrawText("MINOTAURS:", static_cast<int>(minoX), static_cast<int>(row2Y + 17.0f),
+             32, labelColor);
+    const float minusX = minoX + 195.0f;
+    Rectangle minusRect = { minusX, row2Y, stepW, row2H };
+    if (DrawButton(minusRect, "-", false, 36) && minotaurCount > 0) {
+        minotaurCount--;
+    }
+    Rectangle countRect = { minusX + stepW + stepGap, row2Y, stepW, row2H };
+    DrawRectangleRec(countRect, Color{ 62, 42, 28, 250 });
+    DrawRectangleLinesEx(countRect, 3, Color{ 145, 105, 75, 255 });
+    char minoCountLabel[16];
+    snprintf(minoCountLabel, sizeof(minoCountLabel), "%d", minotaurCount);
+    DrawText(minoCountLabel,
+             static_cast<int>(countRect.x + (countRect.width - MeasureText(minoCountLabel, 36)) / 2.0f),
+             static_cast<int>(countRect.y + (countRect.height - 36) / 2.0f),
+             36, WHITE);
+    Rectangle plusRect = { countRect.x + stepW + stepGap, row2Y, stepW, row2H };
+    if (DrawButton(plusRect, "+", false, 36) && minotaurCount < kMaxMinotaurs) {
+        minotaurCount++;
+    }
+
+    const float colorX = minoX + 365.0f + 50.0f;
+    DrawText("COLORS:", static_cast<int>(colorX), static_cast<int>(row2Y + 17.0f),
+             32, labelColor);
+    const float colorMinusX = colorX + 145.0f;
+    Rectangle colorMinusRect = { colorMinusX, row2Y, stepW, row2H };
+    if (DrawButton(colorMinusRect, "-", false, 36) && roomColorCount > 1) {
+        roomColorCount--;
+    }
+    Rectangle colorCountRect = { colorMinusX + stepW + stepGap, row2Y, stepW, row2H };
+    DrawRectangleRec(colorCountRect, Color{ 62, 42, 28, 250 });
+    DrawRectangleLinesEx(colorCountRect, 3, Color{ 145, 105, 75, 255 });
+    char colorCountLabel[16];
+    snprintf(colorCountLabel, sizeof(colorCountLabel), "%d", roomColorCount);
+    DrawText(colorCountLabel,
+             static_cast<int>(colorCountRect.x + (colorCountRect.width - MeasureText(colorCountLabel, 36)) / 2.0f),
+             static_cast<int>(colorCountRect.y + (colorCountRect.height - 36) / 2.0f),
+             36, WHITE);
+    Rectangle colorPlusRect = { colorCountRect.x + stepW + stepGap, row2Y, stepW, row2H };
+    if (DrawButton(colorPlusRect, "+", false, 36) && roomColorCount < kMaxRoomColors) {
+        roomColorCount++;
+    }
+
+    const float loadX = colorX + 325.0f + 40.0f;
+    Rectangle loadRect = { loadX, row2Y, 240.0f, row2H };
+    if (DrawButton(loadRect, "LOAD LEVEL", false, 32)) {
+        action = 2;
+    }
+
+    // --- START (online play is desktop-only) ---
+    const float startW = 620.0f;
+    const float startH = 96.0f;
+    Rectangle startRect = { (screenWidth - startW) / 2.0f, 734.0f, startW, startH };
+    {
+        const Vector2 mouse = vdisplay::MousePosition();
+        const bool hover = CheckCollisionPointRec(mouse, startRect);
+        DrawRectangleRec(startRect, hover ? Color{ 45, 150, 80, 255 } : Color{ 30, 110, 60, 255 });
+        DrawRectangleLinesEx(startRect, 5, hover ? GREEN : LIME);
+        const char *startText = "START";
+        const int startFont = 52;
+        const int tw = MeasureText(startText, startFont);
+        DrawText(startText,
+                 static_cast<int>(startRect.x + (startRect.width - tw) / 2.0f),
+                 static_cast<int>(startRect.y + (startRect.height - startFont) / 2.0f),
+                 startFont, WHITE);
+        if (hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            action = 1;
+        }
+    }
+
+    if (!loadedName.empty()) {
+        const std::string loadedText = "LOADED: " + loadedName;
+        const int loadedFont = 30;
+        const int loadedW = MeasureText(loadedText.c_str(), loadedFont);
+        const int loadedX = (screenWidth - loadedW) / 2;
+        DrawText(loadedText.c_str(), loadedX, 846, loadedFont, Color{ 30, 105, 55, 255 });
+        Rectangle clearRect = { static_cast<float>(loadedX + loadedW + 18), 840.0f, 144.0f, 46.0f };
+        if (DrawButton(clearRect, "CLEAR", false, 25)) {
+            action = 4;
+        }
+    }
+
+    const char *hint1 = "Swipe across the board to move   |   Tap once to rotate rooms";
+    const char *hint2 = "SPRINT = best time   |   TIME ATTACK = fixed limit   |   FREE = no timer";
+    const char *hint3 = "In game press S to save the level   |   ESC goes back";
+    DrawText(hint1, (screenWidth - MeasureText(hint1, 32)) / 2, 906, 32, hintColor);
+    DrawText(hint2, (screenWidth - MeasureText(hint2, 29)) / 2, 954, 29, hintColor);
+    DrawText(hint3, (screenWidth - MeasureText(hint3, 28)) / 2, 998, 28, hintColor);
+
+    return action;
+}
+
 // Returns: 0 = nothing, 1 = START, 2 = LOAD LEVEL, 3 = OPTIONS, 4 = CLEAR LOADED, 5 = PLAY ONLINE.
 int DrawMenu(int screenWidth, int screenHeight,
              int &selectedSize, int &selectedDifficulty,
@@ -336,6 +838,18 @@ int DrawMenu(int screenWidth, int screenHeight,
              bool &twinStartEnabled, bool &bonusesEnabled, int &minotaurCount,
              int &roomColorCount,
              double bestTimes[kMaxSize + 1][kDifficultyCount]) {
+    if (touchinput::IsMobileLayout()) {
+        if (vdisplay::IsPortrait()) {
+            return DrawMenuMobilePortrait(screenWidth, screenHeight, selectedSize, selectedDifficulty,
+                                          selectedControl, selectedMode, selectedTimeAttack,
+                                          loadedName, secondPlayerEnabled, twinStartEnabled,
+                                          bonusesEnabled, minotaurCount, roomColorCount, bestTimes);
+        }
+        return DrawMenuMobile(screenWidth, screenHeight, selectedSize, selectedDifficulty,
+                              selectedControl, selectedMode, selectedTimeAttack,
+                              loadedName, secondPlayerEnabled, twinStartEnabled,
+                              bonusesEnabled, minotaurCount, roomColorCount, bestTimes);
+    }
     const Color titleColor = { 125, 50, 10, 255 };
     const Color labelColor = { 100, 55, 25, 255 };
     const Color infoColor = { 145, 55, 0, 255 };
@@ -628,12 +1142,299 @@ int DrawMenu(int screenWidth, int screenHeight,
     return action;
 }
 
+
+
+bool DrawOptionsMobilePortrait(int screenWidth, int screenHeight,
+                               KeyBindings &p1Keys, KeyBindings &p2Keys,
+                               int &p1ColorIndex, int &p2ColorIndex,
+                               int &waitingPlayer, int &waitingSlot,
+                               bool &fullscreen, int &resolutionIndex,
+                               bool &displayChanged) {
+    (void)p1Keys;
+    (void)p2Keys;
+    (void)waitingSlot;
+    const Color titleColor = { 125, 50, 10, 255 };
+    const Color labelColor = { 100, 55, 25, 255 };
+    const Color hintColor = { 105, 65, 35, 255 };
+
+    const char *title = "OPTIONS";
+    const int titleFont = 92;
+    DrawText(title, (screenWidth - MeasureText(title, titleFont)) / 2, 30, titleFont, titleColor);
+
+    const char *subtitle = "Tap a player color. Keyboard bindings are desktop-only.";
+    DrawText(subtitle, (screenWidth - MeasureText(subtitle, 32)) / 2, 152, 32, labelColor);
+
+    const float panelW = 1000.0f;
+    const float panelH = 300.0f;
+    const float panelX = (screenWidth - panelW) / 2.0f;
+    const float panel1Y = 214.0f;
+    const float panel2Y = 534.0f;
+
+    auto drawColorPanel = [&](float panelY, const char *header, Color accent, int &colorIndex) {
+        DrawRectangleRec({ panelX, panelY, panelW, panelH }, Color{ 62, 42, 28, 210 });
+        DrawRectangleLinesEx({ panelX, panelY, panelW, panelH }, 5, accent);
+        DrawText(header,
+                 static_cast<int>(panelX + (panelW - MeasureText(header, 46)) / 2.0f),
+                 static_cast<int>(panelY + 18.0f), 46, accent);
+
+        const float swatchW = 104.0f;
+        const float swatchH = 104.0f;
+        const float swatchGap = 18.0f;
+        const float swatchesTotalW = 7.0f * swatchW + 6.0f * swatchGap;
+        const float swatchesX = panelX + (panelW - swatchesTotalW) / 2.0f;
+        const float swatchesY = panelY + 158.0f;
+        const Vector2 mouse = vdisplay::MousePosition();
+        for (int c = 0; c < 7; c++) {
+            Rectangle swatch = { swatchesX + c * (swatchW + swatchGap), swatchesY, swatchW, swatchH };
+            const bool selected = (colorIndex == c);
+            const bool hover = CheckCollisionPointRec(mouse, swatch);
+            DrawRectangleRec(swatch, kRoomColorPalette[c]);
+            DrawRectangleLinesEx(swatch, selected ? 7 : 4,
+                                 selected ? Color{ 255, 230, 130, 255 }
+                                          : (hover ? Color{ 240, 220, 190, 255 }
+                                                   : Color{ 35, 25, 18, 255 }));
+            if (waitingPlayer == 0 && hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+                colorIndex = c;
+            }
+        }
+    };
+
+    drawColorPanel(panel1Y, "PLAYER 1", kRoomColorPalette[p1ColorIndex], p1ColorIndex);
+    drawColorPanel(panel2Y, "PLAYER 2", kRoomColorPalette[p2ColorIndex], p2ColorIndex);
+
+    // --- Display settings panel ---
+    const float dispW = 1000.0f;
+    const float dispH = 730.0f;
+    const float dispX = (screenWidth - dispW) / 2.0f;
+    const float dispY = 854.0f;
+    const Rectangle dispRect = { dispX, dispY, dispW, dispH };
+    DrawRectangleRec(dispRect, Color{ 62, 42, 28, 210 });
+    DrawRectangleLinesEx(dispRect, 4, Color{ 145, 105, 75, 255 });
+    DrawText("DISPLAY", static_cast<int>(dispX + 34.0f),
+             static_cast<int>(dispY + 20.0f), 42, Color{ 255, 210, 130, 255 });
+
+    Rectangle fsRect = { dispX + 50.0f, dispY + 86.0f, dispW - 100.0f, 104.0f };
+    if (waitingPlayer == 0 &&
+        DrawButton(fsRect, fullscreen ? "FULLSCREEN: ON" : "FULLSCREEN: OFF",
+                   fullscreen, 40)) {
+        fullscreen = !fullscreen;
+        displayChanged = true;
+    } else if (waitingPlayer != 0) {
+        DrawButton(fsRect, fullscreen ? "FULLSCREEN: ON" : "FULLSCREEN: OFF",
+                   fullscreen, 40);
+    }
+
+    DrawText("RESOLUTION", static_cast<int>(dispX + 50.0f),
+             static_cast<int>(dispY + 214.0f), 34, WHITE);
+    const float resBtnW = 428.0f;
+    const float resBtnH = 88.0f;
+    const float resGapX = 24.0f;
+    const float resGapY = 16.0f;
+    const float resStartX = dispX + 60.0f;
+    const float resStartY = dispY + 266.0f;
+    for (int i = 0; i < kResolutionCount; i++) {
+        const int col = i % 2;
+        const int row = i / 2;
+        Rectangle resRect = {
+            resStartX + col * (resBtnW + resGapX),
+            resStartY + row * (resBtnH + resGapY),
+            resBtnW, resBtnH
+        };
+        const bool selected = (resolutionIndex == i);
+        const bool clicked = DrawButton(resRect, kResolutions[i].label, selected, 38);
+        if (clicked && waitingPlayer == 0) {
+            resolutionIndex = i;
+            displayChanged = true;
+        }
+    }
+
+    const char *displayNote1 = "Resolution sets internal render quality;";
+    const char *displayNote2 = "the canvas always scales to your screen.";
+    DrawText(displayNote1, (screenWidth - MeasureText(displayNote1, 26)) / 2,
+             static_cast<int>(dispY + 670.0f), 26, Color{ 210, 180, 145, 255 });
+    DrawText(displayNote2, (screenWidth - MeasureText(displayNote2, 26)) / 2,
+             static_cast<int>(dispY + 702.0f), 26, Color{ 210, 180, 145, 255 });
+
+    const char *note1 = "Swipe across the board to move, tap once to rotate rooms.";
+    const char *note2 = "Colors are shared with rooms.";
+    DrawText(note1, (screenWidth - MeasureText(note1, 31)) / 2, 1628, 31, hintColor);
+    DrawText(note2, (screenWidth - MeasureText(note2, 29)) / 2, 1674, 29, hintColor);
+
+    Rectangle backRect = { (screenWidth - 440.0f) / 2.0f, 1750.0f, 440.0f, 120.0f };
+    const Vector2 mouse = vdisplay::MousePosition();
+    const bool hoverBack = CheckCollisionPointRec(mouse, backRect);
+    DrawRectangleRec(backRect, hoverBack ? Color{ 95, 64, 42, 255 } : Color{ 62, 42, 28, 250 });
+    DrawRectangleLinesEx(backRect, 4, hoverBack ? Color{ 235, 200, 160, 255 } : Color{ 145, 105, 75, 255 });
+    DrawText("BACK",
+             static_cast<int>(backRect.x + (backRect.width - MeasureText("BACK", 50)) / 2.0f),
+             static_cast<int>(backRect.y + (backRect.height - 50) / 2.0f),
+             50, WHITE);
+
+    bool back = false;
+    if (waitingPlayer == 0 && hoverBack && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+        back = true;
+    }
+    if (waitingPlayer == 0 && IsKeyPressed(KEY_ESCAPE)) {
+        back = true;
+    }
+    return back;
+}
+
+bool DrawOptionsMobile(int screenWidth, int screenHeight,
+                       KeyBindings &p1Keys, KeyBindings &p2Keys,
+                       int &p1ColorIndex, int &p2ColorIndex,
+                       int &waitingPlayer, int &waitingSlot,
+                       bool &fullscreen, int &resolutionIndex,
+                       bool &displayChanged) {
+    (void)p1Keys;
+    (void)p2Keys;
+    (void)waitingSlot;
+    const Color titleColor = { 125, 50, 10, 255 };
+    const Color labelColor = { 100, 55, 25, 255 };
+    const Color hintColor = { 105, 65, 35, 255 };
+
+    const char *title = "OPTIONS";
+    const int titleFont = 72;
+    DrawText(title, (screenWidth - MeasureText(title, titleFont)) / 2, 14, titleFont, titleColor);
+
+    const char *subtitle = "Tap a player color. Keyboard bindings can be changed in the desktop version.";
+    DrawText(subtitle, (screenWidth - MeasureText(subtitle, 30)) / 2, 104, 30, labelColor);
+
+    const float panelW = 690.0f;
+    const float panelH = 306.0f;
+    const float panelGap = 40.0f;
+    const float panelY = 158.0f;
+    const float panel1X = (screenWidth - (2.0f * panelW + panelGap)) / 2.0f;
+    const float panel2X = panel1X + panelW + panelGap;
+
+    auto drawColorPanel = [&](float panelX, const char *header, Color accent,
+                              int playerIndex, int &colorIndex) {
+        DrawRectangleRec({ panelX, panelY, panelW, panelH }, Color{ 62, 42, 28, 210 });
+        DrawRectangleLinesEx({ panelX, panelY, panelW, panelH }, 4, accent);
+        DrawText(header,
+                 static_cast<int>(panelX + (panelW - MeasureText(header, 42)) / 2.0f),
+                 static_cast<int>(panelY + 16.0f), 42, accent);
+        DrawText("COLOR",
+                 static_cast<int>(panelX + 32.0f),
+                 static_cast<int>(panelY + 84.0f), 32, WHITE);
+
+        const float swatchW = 78.0f;
+        const float swatchH = 78.0f;
+        const float swatchGap = 14.0f;
+        const float swatchesTotalW = 7.0f * swatchW + 6.0f * swatchGap;
+        const float swatchesX = panelX + (panelW - swatchesTotalW) / 2.0f;
+        const float swatchesY = panelY + 146.0f;
+        const Vector2 mouse = vdisplay::MousePosition();
+        for (int c = 0; c < 7; c++) {
+            Rectangle swatch = { swatchesX + c * (swatchW + swatchGap), swatchesY, swatchW, swatchH };
+            const bool selected = (colorIndex == c);
+            const bool hover = CheckCollisionPointRec(mouse, swatch);
+            DrawRectangleRec(swatch, kRoomColorPalette[c]);
+            DrawRectangleLinesEx(swatch, selected ? 6 : 3,
+                                 selected ? Color{ 255, 230, 130, 255 }
+                                          : (hover ? Color{ 240, 220, 190, 255 }
+                                                   : Color{ 35, 25, 18, 255 }));
+            if (waitingPlayer == 0 && hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+                colorIndex = c;
+            }
+        }
+    };
+
+    drawColorPanel(panel1X, "PLAYER 1", kRoomColorPalette[p1ColorIndex], 1, p1ColorIndex);
+    drawColorPanel(panel2X, "PLAYER 2", kRoomColorPalette[p2ColorIndex], 2, p2ColorIndex);
+
+    // --- Display settings panel ---
+    const float dispW = 1500.0f;
+    const float dispH = 306.0f;
+    const float dispX = (screenWidth - dispW) / 2.0f;
+    const float dispY = 492.0f;
+    const Rectangle dispRect = { dispX, dispY, dispW, dispH };
+    DrawRectangleRec(dispRect, Color{ 62, 42, 28, 210 });
+    DrawRectangleLinesEx(dispRect, 4, Color{ 145, 105, 75, 255 });
+    DrawText("DISPLAY", static_cast<int>(dispX + 30.0f),
+             static_cast<int>(dispY + 16.0f), 38, Color{ 255, 210, 130, 255 });
+
+    Rectangle fsRect = { dispX + 30.0f, dispY + 82.0f, 340.0f, 76.0f };
+    if (waitingPlayer == 0 &&
+        DrawButton(fsRect, fullscreen ? "FULLSCREEN: ON" : "FULLSCREEN: OFF",
+                   fullscreen, 32)) {
+        fullscreen = !fullscreen;
+        displayChanged = true;
+    } else if (waitingPlayer != 0) {
+        DrawButton(fsRect, fullscreen ? "FULLSCREEN: ON" : "FULLSCREEN: OFF",
+                   fullscreen, 32);
+    }
+
+    DrawText("RESOLUTION", static_cast<int>(dispX + 410.0f),
+             static_cast<int>(dispY + 35.0f), 32, WHITE);
+    const float resBtnW = 240.0f;
+    const float resBtnH = 66.0f;
+    const float resGapX = 12.0f;
+    const float resGapY = 12.0f;
+    const float resStartX = dispX + 410.0f;
+    const float resStartY = dispY + 84.0f;
+    for (int i = 0; i < kResolutionCount; i++) {
+        const int col = i % 4;
+        const int row = i / 4;
+        Rectangle resRect = {
+            resStartX + col * (resBtnW + resGapX),
+            resStartY + row * (resBtnH + resGapY),
+            resBtnW, resBtnH
+        };
+        const bool selected = (resolutionIndex == i);
+        const bool clicked = DrawButton(resRect, kResolutions[i].label, selected, 28);
+        if (clicked && waitingPlayer == 0) {
+            resolutionIndex = i;
+            displayChanged = true;
+        }
+    }
+
+    const char *displayNote = "Resolution sets the internal render quality; the canvas always scales to your screen.";
+    DrawText(displayNote,
+             static_cast<int>(dispX + 30.0f),
+             static_cast<int>(dispY + 254.0f), 28, Color{ 210, 180, 145, 255 });
+
+    const char *note = "Swipe across the board to move, tap once to rotate rooms. Colors are shared with rooms.";
+    DrawText(note, (screenWidth - MeasureText(note, 30)) / 2, 832, 30, hintColor);
+
+    Rectangle backRect = { (screenWidth - 420.0f) / 2.0f, 904.0f, 420.0f, 88.0f };
+    const Vector2 mouse = vdisplay::MousePosition();
+    const bool hoverBack = CheckCollisionPointRec(mouse, backRect);
+    DrawRectangleRec(backRect, hoverBack ? Color{ 95, 64, 42, 255 } : Color{ 62, 42, 28, 250 });
+    DrawRectangleLinesEx(backRect, 4, hoverBack ? Color{ 235, 200, 160, 255 } : Color{ 145, 105, 75, 255 });
+    DrawText("BACK",
+             static_cast<int>(backRect.x + (backRect.width - MeasureText("BACK", 42)) / 2.0f),
+             static_cast<int>(backRect.y + (backRect.height - 42) / 2.0f),
+             42, WHITE);
+
+    bool back = false;
+    if (waitingPlayer == 0 && hoverBack && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+        back = true;
+    }
+    if (waitingPlayer == 0 && IsKeyPressed(KEY_ESCAPE)) {
+        back = true;
+    }
+    return back;
+}
+
 bool DrawOptions(int screenWidth, int screenHeight,
                  KeyBindings &p1Keys, KeyBindings &p2Keys,
                  int &p1ColorIndex, int &p2ColorIndex,
                  int &waitingPlayer, int &waitingSlot,
                  bool &fullscreen, int &resolutionIndex,
                  bool &displayChanged) {
+    if (touchinput::IsMobileLayout()) {
+        if (vdisplay::IsPortrait()) {
+            return DrawOptionsMobilePortrait(screenWidth, screenHeight, p1Keys, p2Keys,
+                                             p1ColorIndex, p2ColorIndex,
+                                             waitingPlayer, waitingSlot,
+                                             fullscreen, resolutionIndex, displayChanged);
+        }
+        return DrawOptionsMobile(screenWidth, screenHeight, p1Keys, p2Keys,
+                                 p1ColorIndex, p2ColorIndex,
+                                 waitingPlayer, waitingSlot,
+                                 fullscreen, resolutionIndex, displayChanged);
+    }
     const Color titleColor = { 125, 50, 10, 255 };
     const Color labelColor = { 100, 55, 25, 255 };
     const Color hintColor = { 105, 65, 35, 255 };
@@ -803,10 +1604,112 @@ bool DrawOptions(int screenWidth, int screenHeight,
     return back;
 }
 
+
+int DrawLoadLevelMobilePortrait(int screenWidth, int screenHeight,
+                                const std::vector<std::filesystem::path> &levels,
+                                int &scroll, const std::string &error) {
+    (void)screenHeight;
+    const Color titleColor = { 125, 50, 10, 255 };
+    const Color labelColor = { 100, 55, 25, 255 };
+    const Color hintColor = { 105, 65, 35, 255 };
+
+    const char *title = "LOAD LEVEL";
+    const int titleFont = 96;
+    DrawText(title, (screenWidth - MeasureText(title, titleFont)) / 2, 44, titleFont, titleColor);
+
+    const char *subtitle = "Saved levels (*.rooms only)";
+    DrawText(subtitle, (screenWidth - MeasureText(subtitle, 34)) / 2, 176, 34, labelColor);
+
+    const int visibleRows = 8;
+    const float rowW = 980.0f;
+    const float rowH = 108.0f;
+    const float rowGap = 14.0f;
+    const float listY = 250.0f;
+    const float rowX = (screenWidth - rowW) / 2.0f;
+
+    int result = -2;
+    const int total = static_cast<int>(levels.size());
+    const int maxScroll = std::max(0, total - visibleRows);
+    const float wheel = GetMouseWheelMove();
+    if (wheel != 0.0f) {
+        scroll -= static_cast<int>(wheel);
+    }
+    scroll = std::clamp(scroll, 0, maxScroll);
+
+    if (total == 0) {
+        const char *emptyText = "No saved levels found.";
+        DrawText(emptyText, (screenWidth - MeasureText(emptyText, 46)) / 2, 600, 46, labelColor);
+        DrawText("Use S in the desktop version to save a level.",
+                 (screenWidth - MeasureText("Use S in the desktop version to save a level.", 32)) / 2,
+                 680, 32, hintColor);
+    } else {
+        for (int i = 0; i < visibleRows; i++) {
+            const int idx = scroll + i;
+            if (idx >= total) break;
+            Rectangle rect = { rowX, listY + i * (rowH + rowGap), rowW, rowH };
+            const std::string label = levels[idx].filename().string();
+            if (DrawButton(rect, label.c_str(), false, 34)) {
+                result = idx;
+            }
+        }
+
+        if (total > visibleRows) {
+            const float navW = 430.0f;
+            const float navH = 104.0f;
+            const float navGap = 40.0f;
+            const float navX = (screenWidth - (2.0f * navW + navGap)) / 2.0f;
+            const float navY = 1240.0f;
+            Rectangle upRect = { navX, navY, navW, navH };
+            Rectangle downRect = { navX + navW + navGap, navY, navW, navH };
+            const bool canUp = scroll > 0;
+            const bool canDown = scroll < maxScroll;
+            bool upClicked = false;
+            bool downClicked = false;
+            if (canUp) {
+                upClicked = DrawButton(upRect, "^  UP", false, 40);
+            } else {
+                DrawRectangleRec(upRect, Color{ 52, 40, 32, 180 });
+                DrawRectangleLinesEx(upRect, 3, Color{ 105, 85, 68, 180 });
+                DrawText("^  UP", static_cast<int>(upRect.x + (upRect.width - MeasureText("^  UP", 40)) / 2.0f),
+                         static_cast<int>(upRect.y + (upRect.height - 40) / 2.0f), 40, Color{ 140, 120, 100, 180 });
+            }
+            if (canDown) {
+                downClicked = DrawButton(downRect, "v  DOWN", false, 40);
+            } else {
+                DrawRectangleRec(downRect, Color{ 52, 40, 32, 180 });
+                DrawRectangleLinesEx(downRect, 3, Color{ 105, 85, 68, 180 });
+                DrawText("v  DOWN", static_cast<int>(downRect.x + (downRect.width - MeasureText("v  DOWN", 40)) / 2.0f),
+                         static_cast<int>(downRect.y + (downRect.height - 40) / 2.0f), 40, Color{ 140, 120, 100, 180 });
+            }
+            if (upClicked) scroll = std::max(0, scroll - 1);
+            if (downClicked) scroll = std::min(maxScroll, scroll + 1);
+
+            char scrollText[96];
+            const int first = scroll + 1;
+            const int last = std::min(scroll + visibleRows, total);
+            snprintf(scrollText, sizeof(scrollText), "Showing %d-%d of %d", first, last, total);
+            DrawText(scrollText, (screenWidth - MeasureText(scrollText, 32)) / 2, 1372, 32, hintColor);
+        }
+    }
+
+    if (!error.empty()) {
+        DrawText(error.c_str(), (screenWidth - MeasureText(error.c_str(), 32)) / 2, 1430, 32, MAROON);
+    }
+
+    Rectangle backRect = { (screenWidth - 440.0f) / 2.0f, 1690.0f, 440.0f, 120.0f };
+    if (DrawButton(backRect, "BACK", false, 48)) {
+        result = -1;
+    }
+    return result;
+}
+
 // Returns: -2 = nothing, -1 = BACK, >= 0 = index of selected level.
 int DrawLoadLevel(int screenWidth, int screenHeight,
                   const std::vector<std::filesystem::path> &levels,
                   int &scroll, const std::string &error) {
+    if (touchinput::IsMobileLayout() && vdisplay::IsPortrait()) {
+        return DrawLoadLevelMobilePortrait(screenWidth, screenHeight, levels, scroll, error);
+    }
     const Color titleColor = { 125, 50, 10, 255 };
     const Color labelColor = { 100, 55, 25, 255 };
     const Color hintColor = { 105, 65, 35, 255 };
@@ -977,6 +1880,62 @@ int DrawOnline(int screenWidth, int screenHeight,
 #endif
 }
 
+
+// Displays touch feedback: a small touch marker while the finger is down and
+// a short-lived cardinal arrow after a swipe flick (the detected direction is
+// highlighted). Movement itself is a single discrete hop, not continuous.
+void DrawTouchControls(const Game &game) {
+    const float feedback = game.GetTouchFeedback();
+    const bool active = game.IsTouchGestureActive();
+    if (!active && feedback <= 0.0f) return;
+
+    const float virtualW = vdisplay::Width();
+    const float virtualH = vdisplay::Height();
+    Vector2 base = game.GetTouchStart();
+    const float margin = 90.0f;
+    base.x = std::clamp(base.x, margin, virtualW - margin);
+    base.y = std::clamp(base.y, margin, virtualH - margin);
+
+    if (active)
+    {
+        DrawCircleV(base, 20.0f, Color{ 22, 16, 12, 95 });
+        DrawRing(base, 18.0f, 23.0f, 0.0f, 360.0f, 40, Color{ 255, 232, 196, 140 });
+    }
+
+    if (feedback <= 0.0f) return;
+
+    const int dirX = game.GetTouchDirectionX();
+    const int dirY = game.GetTouchDirectionY();
+    const unsigned char alpha = static_cast<unsigned char>(std::clamp(feedback, 0.0f, 1.0f) * 255.0f);
+    const Color accent = { 255, 206, 120, alpha };
+    const Color dimArrow = { 255, 236, 206, static_cast<unsigned char>(alpha / 3) };
+
+    auto fillTriangle = [](Vector2 a, Vector2 b, Vector2 c, Color color) {
+        DrawTriangle(a, b, c, color);
+        DrawTriangle(a, c, b, color);
+    };
+
+    const int dirs[4][2] = { { 0, -1 }, { 1, 0 }, { 0, 1 }, { -1, 0 } };
+    for (int i = 0; i < 4; i++)
+    {
+        const int dx = dirs[i][0];
+        const int dy = dirs[i][1];
+        const bool highlighted = dirX == dx && dirY == dy;
+        const float offset = highlighted ? 152.0f : 126.0f;
+        const float size = highlighted ? 38.0f : 20.0f;
+        const Vector2 center = { base.x + dx * offset, base.y + dy * offset };
+        const Vector2 perp = { -static_cast<float>(dy), static_cast<float>(dx) };
+        const Vector2 tip = { center.x + dx * size, center.y + dy * size };
+        const Vector2 b1 = { center.x - dx * size * 0.55f + perp.x * size * 0.85f,
+                             center.y - dy * size * 0.55f + perp.y * size * 0.85f };
+        const Vector2 b2 = { center.x - dx * size * 0.55f - perp.x * size * 0.85f,
+                             center.y - dy * size * 0.55f - perp.y * size * 0.85f };
+        fillTriangle(tip, b1, b2, highlighted ? accent : dimArrow);
+    }
+
+    DrawRing(base, 76.0f, 82.0f, 0.0f, 360.0f, 48, accent);
+}
+
 } // namespace
 
 //------------------------------------------------------------------------------------
@@ -985,11 +1944,20 @@ int DrawOnline(int screenWidth, int screenHeight,
 int main(void) {
     // Initialization
     //--------------------------------------------------------------------------------------
-    constexpr int screen_width = 1920;
-    constexpr int screen_height = 1080;
+    int screen_width = 1920;
+    int screen_height = 1080;
 
+#ifdef __EMSCRIPTEN__
+    // Resizable lets Emscripten keep the canvas matched to the real browser
+    // viewport, so portrait and landscape phones both get the full screen.
+    SetConfigFlags(FLAG_VSYNC_HINT | FLAG_WINDOW_RESIZABLE);
+#else
     SetConfigFlags(FLAG_VSYNC_HINT);
+#endif
     InitWindow(screen_width, screen_height, "Rooms - prototype");
+    touchinput::Initialize();
+    screen_width = static_cast<int>(vdisplay::Width());
+    screen_height = static_cast<int>(vdisplay::Height());
     SetTargetFPS(60);
     SetExitKey(KEY_NULL); // ESC is handled by the game screens.
 
@@ -1010,7 +1978,17 @@ int main(void) {
     river.Init(riverTexture.texture.width, riverTexture.texture.height,
                1.0f / static_cast<float>(riverBlurScale));
 
-    RenderTexture2D virtualTarget = LoadRenderTexture(screen_width, screen_height);
+    auto targetSizeForResolution = [](int index) {
+        const ResolutionOption &res = kResolutions[index];
+        const bool portrait = vdisplay::IsPortrait();
+        return std::pair<int, int>{
+            portrait ? res.height : res.width,
+            portrait ? res.width : res.height
+        };
+    };
+
+    const auto initialTargetSize = targetSizeForResolution(kDefaultResolutionIndex);
+    RenderTexture2D virtualTarget = LoadRenderTexture(initialTargetSize.first, initialTargetSize.second);
     SetTextureFilter(virtualTarget.texture, TEXTURE_FILTER_BILINEAR);
 
     Player player;
@@ -1044,14 +2022,14 @@ int main(void) {
     double pendingWindowResizeAt = 0.0;
 
     auto applyResolution = [&](int index) {
-        const ResolutionOption &res = kResolutions[index];
-        if (virtualTarget.texture.width != res.width ||
-            virtualTarget.texture.height != res.height) {
+        const auto targetSize = targetSizeForResolution(index);
+        if (virtualTarget.texture.width != targetSize.first ||
+            virtualTarget.texture.height != targetSize.second) {
             UnloadRenderTexture(virtualTarget);
-            virtualTarget = LoadRenderTexture(res.width, res.height);
+            virtualTarget = LoadRenderTexture(targetSize.first, targetSize.second);
             SetTextureFilter(virtualTarget.texture, TEXTURE_FILTER_BILINEAR);
         }
-        vdisplay::SetTargetSize(res.width, res.height);
+        vdisplay::SetTargetSize(targetSize.first, targetSize.second);
     };
 
     std::vector<std::filesystem::path> savedLevels;
@@ -1078,6 +2056,8 @@ int main(void) {
     bool timeUp = false;
     bool wonHandled = false;
 
+    bool lastPortrait = vdisplay::IsPortrait();
+
     auto resetRunState = [&](GameMode mode) {
         game->ConsumeTimerReset();
         startTime = GetTime();
@@ -1094,6 +2074,19 @@ int main(void) {
 
     while (!WindowShouldClose()) // Detect window close button or ESC key
     {
+        const bool portraitNow = vdisplay::IsPortrait();
+        if (portraitNow != lastPortrait)
+        {
+            lastPortrait = portraitNow;
+            applyResolution(resolutionIndex);
+            screen_width = static_cast<int>(vdisplay::Width());
+            screen_height = static_cast<int>(vdisplay::Height());
+            if (game)
+            {
+                game->SetViewportSize(screen_width, screen_height);
+            }
+        }
+
         if (onlineHost || onlineClient)
         {
             onlinePeer.Poll();
@@ -1709,79 +2702,77 @@ int main(void) {
                     player2.DrawPlayer();
                 }
 
+                const bool mobileLayout = touchinput::IsMobileLayout();
+                if (control == ControlScheme::Mouse && touchinput::IsTouchMode())
+                {
+                    DrawTouchControls(*game);
+                }
+
                 // HUD
                 const int size = game->GetSize();
                 const int diff = static_cast<int>(game->GetDifficulty());
+                const bool portraitLayout = vdisplay::IsPortrait();
+                Rectangle mobileMenuRect = { 0.0f, 0.0f, 0.0f, 0.0f };
 
-                if (mode == GameMode::Sprint)
+                if (mobileLayout && portraitLayout)
                 {
-                    DrawText(TextFormat("TIME: %.2f s", elapsedTime), 30, 25, 38, WHITE);
-
-                    char bestText[128];
-                    if (bestTimes[size][diff] >= 0.0)
+                    mobileMenuRect = { screen_width - 310.0f, 20.0f, 280.0f, 96.0f };
+                    const int timerFont = 58;
+                    if (mode == GameMode::Sprint)
                     {
-                        snprintf(bestText, sizeof(bestText), "BEST (%dx%d %s): %.2f s",
-                                 size, size, kDifficultyLabels[diff], bestTimes[size][diff]);
+                        DrawText(TextFormat("TIME: %.2f s", elapsedTime), 40, 24, timerFont, WHITE);
+                        char bestText[160];
+                        if (bestTimes[size][diff] >= 0.0)
+                        {
+                            snprintf(bestText, sizeof(bestText), "BEST (%dx%d %s): %.2f s",
+                                     size, size, kDifficultyLabels[diff], bestTimes[size][diff]);
+                        }
+                        else
+                        {
+                            snprintf(bestText, sizeof(bestText), "BEST (%dx%d %s): --",
+                                     size, size, kDifficultyLabels[diff]);
+                        }
+                        DrawText(bestText, 40, 102, 36, LIGHTGRAY);
+                    }
+                    else if (mode == GameMode::TimeAttack)
+                    {
+                        const Color timeColor = (timeAttackRemaining <= 5.0) ? RED : WHITE;
+                        DrawText(TextFormat("TIME LEFT: %.2f s", timeAttackRemaining), 40, 24, timerFont, timeColor);
+                        char modeText[128];
+                        snprintf(modeText, sizeof(modeText), "TIME ATTACK %ds  |  LEVEL: %dx%d %s",
+                                 static_cast<int>(timeAttackDuration), size, size, kDifficultyLabels[diff]);
+                        DrawText(modeText, 40, 102, 34, LIGHTGRAY);
                     }
                     else
                     {
-                        snprintf(bestText, sizeof(bestText), "BEST (%dx%d %s): --",
+                        DrawText("FREE MODE", 40, 24, timerFont, WHITE);
+                        char infoText[128];
+                        snprintf(infoText, sizeof(infoText), "LEVEL: %dx%d  %s",
                                  size, size, kDifficultyLabels[diff]);
+                        DrawText(infoText, 40, 102, 36, LIGHTGRAY);
                     }
-                    DrawText(bestText, screen_width - MeasureText(bestText, 28) - 30, 30, 28, LIGHTGRAY);
-                }
-                else if (mode == GameMode::TimeAttack)
-                {
-                    const Color timeColor = (timeAttackRemaining <= 5.0) ? RED : WHITE;
-                    DrawText(TextFormat("TIME LEFT: %.2f s", timeAttackRemaining), 30, 25, 38, timeColor);
 
-                    char modeText[96];
-                    snprintf(modeText, sizeof(modeText), "TIME ATTACK %ds  |  LEVEL: %dx%d %s",
-                             static_cast<int>(timeAttackDuration), size, size, kDifficultyLabels[diff]);
-                    DrawText(modeText, screen_width - MeasureText(modeText, 28) - 30, 30, 28, LIGHTGRAY);
-                }
-                else
-                {
-                    DrawText("FREE MODE", 30, 25, 38, WHITE);
-
-                    char infoText[96];
-                    snprintf(infoText, sizeof(infoText), "LEVEL: %dx%d  %s",
-                             size, size, kDifficultyLabels[diff]);
-                    DrawText(infoText, screen_width - MeasureText(infoText, 28) - 30, 30, 28, LIGHTGRAY);
-                }
-
-                // Bonus timers sit under the main timer and cycle through rainbow colors.
-                if (mode != GameMode::Free)
-                {
-                    float bonusY = 78.0f;
-                    if (game->HasOpenBonus())
+                    if (mode != GameMode::Free)
                     {
-                        const char *bonusText = TextFormat("BONUS :)  %.1f s", game->OpenBonusTimeLeft());
-                        DrawText(bonusText, 30, static_cast<int>(bonusY), 30, RainbowColor(GetTime()));
-                        bonusY += 38.0f;
+                        float bonusY = 156.0f;
+                        if (game->HasOpenBonus())
+                        {
+                            const char *bonusText = TextFormat("BONUS :)  %.1f s", game->OpenBonusTimeLeft());
+                            DrawText(bonusText, 40, static_cast<int>(bonusY), 34, RainbowColor(GetTime()));
+                            bonusY += 44.0f;
+                        }
+                        if (game->HasColorBonus())
+                        {
+                            const char *bonusText = TextFormat("BONUS X  %.1f s", game->ColorBonusTimeLeft());
+                            DrawText(bonusText, 40, static_cast<int>(bonusY), 34, RainbowColor(GetTime() + 1.7f));
+                            bonusY += 44.0f;
+                        }
                     }
-                    if (game->HasColorBonus())
-                    {
-                        const char *bonusText = TextFormat("BONUS X  %.1f s", game->ColorBonusTimeLeft());
-                        DrawText(bonusText, 30, static_cast<int>(bonusY), 30, RainbowColor(GetTime() + 1.7f));
-                        bonusY += 38.0f;
-                    }
-                }
 
-                char hint[512];
-                if (onlineClient)
-                {
-                    snprintf(hint, sizeof(hint),
-                             "ONLINE GUEST (YOU = P2): %s/%s/%s/%s move + %s rotate   |   ESC: leave online game",
-                             KeyDisplayName(p2Keys.up), KeyDisplayName(p2Keys.down),
-                             KeyDisplayName(p2Keys.left), KeyDisplayName(p2Keys.right),
-                             KeyDisplayName(p2Keys.rotate));
-                }
-                else
-                {
+                    char hint[512];
                     if (control == ControlScheme::Mouse)
                     {
-                        snprintf(hint, sizeof(hint), "P1: mouse move + LMB rotate");
+                        snprintf(hint, sizeof(hint), "SWIPE TO MOVE   |   TAP TO ROTATE");
                     }
                     else
                     {
@@ -1789,40 +2780,241 @@ int main(void) {
                                  KeyDisplayName(p1Keys.up), KeyDisplayName(p1Keys.down),
                                  KeyDisplayName(p1Keys.left), KeyDisplayName(p1Keys.right),
                                  KeyDisplayName(p1Keys.rotate));
+                        if (game->HasSecondPlayer())
+                        {
+                            char p2Hint[220];
+                            snprintf(p2Hint, sizeof(p2Hint), "   |   P2: %s/%s/%s/%s move + %s rotate",
+                                     KeyDisplayName(p2Keys.up), KeyDisplayName(p2Keys.down),
+                                     KeyDisplayName(p2Keys.left), KeyDisplayName(p2Keys.right),
+                                     KeyDisplayName(p2Keys.rotate));
+                            strncat(hint, p2Hint, sizeof(hint) - strlen(hint) - 1);
+                        }
                     }
-                    if (onlineHost)
+                    const int hintFont = control == ControlScheme::Mouse ? 36 : 27;
+                    DrawText(hint, (screen_width - MeasureText(hint, hintFont)) / 2,
+                             screen_height - (control == ControlScheme::Mouse ? 348 : 344),
+                             hintFont, GRAY);
+                }
+                else if (mobileLayout)
+                {
+                    mobileMenuRect = { screen_width - 270.0f, 118.0f, 240.0f, 92.0f };
+                    const int timerFont = 46;
+                    if (mode == GameMode::Sprint)
                     {
-                        strncat(hint, "   |   ONLINE HOST: P2 is controlled by the guest",
-                                sizeof(hint) - strlen(hint) - 1);
+                        DrawText(TextFormat("TIME: %.2f s", elapsedTime), 30, 18, timerFont, WHITE);
+                        char bestText[64];
+                        if (bestTimes[size][diff] >= 0.0)
+                        {
+                            snprintf(bestText, sizeof(bestText), "BEST: %.2f s", bestTimes[size][diff]);
+                        }
+                        else
+                        {
+                            snprintf(bestText, sizeof(bestText), "BEST: --");
+                        }
+                        DrawText(bestText, screen_width - MeasureText(bestText, 32) - 30, 24, 32, LIGHTGRAY);
                     }
-                    else if (game->HasSecondPlayer())
+                    else if (mode == GameMode::TimeAttack)
                     {
-                        char p2Hint[220];
-                        snprintf(p2Hint, sizeof(p2Hint), "   |   P2: %s/%s/%s/%s move + %s rotate",
-                                 KeyDisplayName(p2Keys.up), KeyDisplayName(p2Keys.down),
-                                 KeyDisplayName(p2Keys.left), KeyDisplayName(p2Keys.right),
-                                 KeyDisplayName(p2Keys.rotate));
-                        strncat(hint, p2Hint, sizeof(hint) - strlen(hint) - 1);
-                    }
-                    if (mode == GameMode::Free)
-                    {
-                        strncat(hint, "   |   RMB: new layout   |   Q/W: resize", sizeof(hint) - strlen(hint) - 1);
-                    }
-                    if (onlineHost)
-                    {
-                        strncat(hint, "   |   S: save   |   ESC: close online game",
-                                sizeof(hint) - strlen(hint) - 1);
+                        const Color timeColor = (timeAttackRemaining <= 5.0) ? RED : WHITE;
+                        DrawText(TextFormat("TIME LEFT: %.2f s", timeAttackRemaining), 30, 18, timerFont, timeColor);
+                        char modeText[64];
+                        snprintf(modeText, sizeof(modeText), "TIME ATTACK %ds", static_cast<int>(timeAttackDuration));
+                        DrawText(modeText, screen_width - MeasureText(modeText, 32) - 30, 24, 32, LIGHTGRAY);
                     }
                     else
                     {
-                        strncat(hint, "   |   S: save   |   ESC: menu", sizeof(hint) - strlen(hint) - 1);
+                        DrawText("FREE MODE", 30, 18, timerFont, WHITE);
+                        char infoText[64];
+                        snprintf(infoText, sizeof(infoText), "LEVEL: %dx%d %s", size, size, kDifficultyLabels[diff]);
+                        DrawText(infoText, screen_width - MeasureText(infoText, 30) - 30, 24, 30, LIGHTGRAY);
+                    }
+
+                    char levelText[96];
+                    snprintf(levelText, sizeof(levelText), "%dx%d  %s", size, size, kDifficultyLabels[diff]);
+                    DrawText(levelText, 30, 74, 28, LIGHTGRAY);
+
+                    if (mode != GameMode::Free)
+                    {
+                        float bonusY = 116.0f;
+                        if (game->HasOpenBonus())
+                        {
+                            const char *bonusText = TextFormat("BONUS :)  %.1f s", game->OpenBonusTimeLeft());
+                            DrawText(bonusText, 30, static_cast<int>(bonusY), 28, RainbowColor(GetTime()));
+                            bonusY += 36.0f;
+                        }
+                        if (game->HasColorBonus())
+                        {
+                            const char *bonusText = TextFormat("BONUS X  %.1f s", game->ColorBonusTimeLeft());
+                            DrawText(bonusText, 30, static_cast<int>(bonusY), 28, RainbowColor(GetTime() + 1.7f));
+                            bonusY += 36.0f;
+                        }
+                    }
+
+                    if (control == ControlScheme::Mouse)
+                    {
+                        DrawText("SWIPE TO MOVE", 30, screen_height - 82, 29, GRAY);
+                        DrawText("TAP TO ROTATE", 30, screen_height - 44, 29, GRAY);
+                    }
+                    else
+                    {
+                        char hint[512];
+                        snprintf(hint, sizeof(hint), "P1: %s/%s/%s/%s move + %s rotate",
+                                 KeyDisplayName(p1Keys.up), KeyDisplayName(p1Keys.down),
+                                 KeyDisplayName(p1Keys.left), KeyDisplayName(p1Keys.right),
+                                 KeyDisplayName(p1Keys.rotate));
+                        if (game->HasSecondPlayer())
+                        {
+                            char p2Hint[220];
+                            snprintf(p2Hint, sizeof(p2Hint), "   |   P2: %s/%s/%s/%s move + %s rotate",
+                                     KeyDisplayName(p2Keys.up), KeyDisplayName(p2Keys.down),
+                                     KeyDisplayName(p2Keys.left), KeyDisplayName(p2Keys.right),
+                                     KeyDisplayName(p2Keys.rotate));
+                            strncat(hint, p2Hint, sizeof(hint) - strlen(hint) - 1);
+                        }
+                        DrawText(hint, 30, screen_height - 44, 24, GRAY);
                     }
                 }
-                DrawText(hint, 30, screen_height - 42, 24, GRAY);
+                else
+                {
+                    const int hudFont = 38;
+                    const int hudInfoFont = 28;
+                    const int hudY = 25;
+                    const int hudInfoY = 30;
+                    if (mode == GameMode::Sprint)
+                    {
+                        DrawText(TextFormat("TIME: %.2f s", elapsedTime), 30, hudY, hudFont, WHITE);
+
+                        char bestText[128];
+                        if (bestTimes[size][diff] >= 0.0)
+                        {
+                            snprintf(bestText, sizeof(bestText), "BEST (%dx%d %s): %.2f s",
+                                     size, size, kDifficultyLabels[diff], bestTimes[size][diff]);
+                        }
+                        else
+                        {
+                            snprintf(bestText, sizeof(bestText), "BEST (%dx%d %s): --",
+                                     size, size, kDifficultyLabels[diff]);
+                        }
+                        DrawText(bestText, screen_width - MeasureText(bestText, hudInfoFont) - 30,
+                                 hudInfoY, hudInfoFont, LIGHTGRAY);
+                    }
+                    else if (mode == GameMode::TimeAttack)
+                    {
+                        const Color timeColor = (timeAttackRemaining <= 5.0) ? RED : WHITE;
+                        DrawText(TextFormat("TIME LEFT: %.2f s", timeAttackRemaining), 30, hudY, hudFont, timeColor);
+
+                        char modeText[96];
+                        snprintf(modeText, sizeof(modeText), "TIME ATTACK %ds  |  LEVEL: %dx%d %s",
+                                 static_cast<int>(timeAttackDuration), size, size, kDifficultyLabels[diff]);
+                        DrawText(modeText, screen_width - MeasureText(modeText, hudInfoFont) - 30,
+                                 hudInfoY, hudInfoFont, LIGHTGRAY);
+                    }
+                    else
+                    {
+                        DrawText("FREE MODE", 30, hudY, hudFont, WHITE);
+
+                        char infoText[96];
+                        snprintf(infoText, sizeof(infoText), "LEVEL: %dx%d  %s",
+                                 size, size, kDifficultyLabels[diff]);
+                        DrawText(infoText, screen_width - MeasureText(infoText, hudInfoFont) - 30,
+                                 hudInfoY, hudInfoFont, LIGHTGRAY);
+                    }
+
+                    // Bonus timers sit under the main timer and cycle through rainbow colors.
+                    if (mode != GameMode::Free)
+                    {
+                        float bonusY = 78.0f;
+                        if (game->HasOpenBonus())
+                        {
+                            const char *bonusText = TextFormat("BONUS :)  %.1f s", game->OpenBonusTimeLeft());
+                            DrawText(bonusText, 30, static_cast<int>(bonusY), 30, RainbowColor(GetTime()));
+                            bonusY += 38.0f;
+                        }
+                        if (game->HasColorBonus())
+                        {
+                            const char *bonusText = TextFormat("BONUS X  %.1f s", game->ColorBonusTimeLeft());
+                            DrawText(bonusText, 30, static_cast<int>(bonusY), 30, RainbowColor(GetTime() + 1.7f));
+                            bonusY += 38.0f;
+                        }
+                    }
+
+                    char hint[512];
+                    if (onlineClient)
+                    {
+                        snprintf(hint, sizeof(hint),
+                                 "ONLINE GUEST (YOU = P2): %s/%s/%s/%s move + %s rotate   |   ESC: leave online game",
+                                 KeyDisplayName(p2Keys.up), KeyDisplayName(p2Keys.down),
+                                 KeyDisplayName(p2Keys.left), KeyDisplayName(p2Keys.right),
+                                 KeyDisplayName(p2Keys.rotate));
+                    }
+                    else
+                    {
+                        if (control == ControlScheme::Mouse)
+                        {
+                            snprintf(hint, sizeof(hint), "P1: mouse move + LMB rotate");
+                        }
+                        else
+                        {
+                            snprintf(hint, sizeof(hint), "P1: %s/%s/%s/%s move + %s rotate",
+                                     KeyDisplayName(p1Keys.up), KeyDisplayName(p1Keys.down),
+                                     KeyDisplayName(p1Keys.left), KeyDisplayName(p1Keys.right),
+                                     KeyDisplayName(p1Keys.rotate));
+                        }
+                        if (onlineHost)
+                        {
+                            strncat(hint, "   |   ONLINE HOST: P2 is controlled by the guest",
+                                    sizeof(hint) - strlen(hint) - 1);
+                        }
+                        else if (game->HasSecondPlayer())
+                        {
+                            char p2Hint[220];
+                            snprintf(p2Hint, sizeof(p2Hint), "   |   P2: %s/%s/%s/%s move + %s rotate",
+                                     KeyDisplayName(p2Keys.up), KeyDisplayName(p2Keys.down),
+                                     KeyDisplayName(p2Keys.left), KeyDisplayName(p2Keys.right),
+                                     KeyDisplayName(p2Keys.rotate));
+                            strncat(hint, p2Hint, sizeof(hint) - strlen(hint) - 1);
+                        }
+                        if (mode == GameMode::Free)
+                        {
+                            strncat(hint, "   |   RMB: new layout   |   Q/W: resize", sizeof(hint) - strlen(hint) - 1);
+                        }
+                        if (onlineHost)
+                        {
+                            strncat(hint, "   |   S: save   |   ESC: close online game",
+                                    sizeof(hint) - strlen(hint) - 1);
+                        }
+                        else
+                        {
+                            strncat(hint, "   |   S: save   |   ESC: menu", sizeof(hint) - strlen(hint) - 1);
+                        }
+                    }
+                    DrawText(hint, 30, screen_height - 42, 24, GRAY);
+                }
 
                 if (!saveToast.empty() && GetTime() < saveToastUntil)
                 {
-                    DrawText(saveToast.c_str(), 30, screen_height - 84, 26, GOLD);
+                    if (mobileLayout && portraitLayout)
+                    {
+                        DrawText(saveToast.c_str(),
+                                 (screen_width - MeasureText(saveToast.c_str(), 30)) / 2,
+                                 screen_height - 276, 30, GOLD);
+                    }
+                    else
+                    {
+                        DrawText(saveToast.c_str(), 30,
+                                 screen_height - (mobileLayout ? 180 : 84),
+                                 mobileLayout ? 24 : 26, GOLD);
+                    }
+                }
+
+                bool mobileMenuRequested = false;
+                if (mobileLayout && !onlineClient && !game->IsWon() && !game->IsLost() && !timeUp)
+                {
+                    const int menuFont = portraitLayout ? 42 : 34;
+                    if (DrawButton(mobileMenuRect, "MENU", false, menuFont))
+                    {
+                        mobileMenuRequested = true;
+                    }
                 }
 
                 if (game->IsWon() || game->IsLost() || timeUp)
@@ -1857,10 +3049,11 @@ int main(void) {
                     }
                     if (hasResult)
                     {
+                        const int resultFont = mobileLayout ? 46 : 40;
                         DrawText(resultText,
-                                 (screen_width - MeasureText(resultText, 40)) / 2,
-                                 screen_height / 2 - 115,
-                                 40, LIGHTGRAY);
+                                 (screen_width - MeasureText(resultText, resultFont)) / 2,
+                                 screen_height / 2 - 122,
+                                 resultFont, LIGHTGRAY);
                     }
 
                     if (onlineClient)
@@ -1879,23 +3072,24 @@ int main(void) {
                     else
                     {
                         const char *tryText = "Try again?";
+                        const int tryFont = mobileLayout ? 56 : 48;
                         const float tryY = hasResult
-                            ? (screen_height / 2.0f - 45.0f)
-                            : (screen_height / 2.0f - 75.0f);
+                            ? (screen_height / 2.0f - (mobileLayout ? 52.0f : 45.0f))
+                            : (screen_height / 2.0f - (mobileLayout ? 82.0f : 75.0f));
                         DrawText(tryText,
-                                 (screen_width - MeasureText(tryText, 48)) / 2,
+                                 (screen_width - MeasureText(tryText, tryFont)) / 2,
                                  static_cast<int>(tryY),
-                                 48, WHITE);
+                                 tryFont, WHITE);
 
-                        const float btnW = 220.0f;
-                        const float btnH = 84.0f;
-                        const float btnGap = 80.0f;
-                        const float buttonsY = screen_height / 2.0f + 25.0f;
+                        const float btnW = mobileLayout ? 300.0f : 220.0f;
+                        const float btnH = mobileLayout ? 104.0f : 84.0f;
+                        const float btnGap = mobileLayout ? 90.0f : 80.0f;
+                        const float buttonsY = screen_height / 2.0f + (mobileLayout ? 34.0f : 25.0f);
                         Rectangle yesRect = { screen_width / 2.0f - btnW - (btnGap / 2.0f), buttonsY, btnW, btnH };
                         Rectangle noRect  = { screen_width / 2.0f + (btnGap / 2.0f), buttonsY, btnW, btnH };
 
-                        const bool yesClicked = DrawButton(yesRect, "YES", false, 38);
-                        const bool noClicked = DrawButton(noRect, "NO", false, 38);
+                        const bool yesClicked = DrawButton(yesRect, "YES", false, mobileLayout ? 48 : 38);
+                        const bool noClicked = DrawButton(noRect, "NO", false, mobileLayout ? 48 : 38);
 
                         if (yesClicked)
                         {
@@ -1938,11 +3132,26 @@ int main(void) {
                         }
                     }
                 }
+
+                if (mobileMenuRequested)
+                {
+                    if (onlineHost || onlineClient)
+                    {
+                        onlinePeer.Close();
+                        onlineHost = false;
+                        onlineClient = false;
+                        onlineError.clear();
+                    }
+                    game.reset();
+                    screen = Screen::Menu;
+                    gamecursor::SetVisible(true);
+                }
             }
         }
 
         vdisplay::EndVirtualView();
-        vdisplay::Present(virtualTarget.texture);
+        vdisplay::Present(virtualTarget.texture,
+                          (screen != Screen::Playing) ? menuBackground : Color{ 0, 0, 0, 255 });
         EndDrawing();
     }
 
